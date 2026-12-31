@@ -641,7 +641,7 @@ export default function App() {
       showToast(
         pOnline
           ? `Both of you are here! Welcome home ❤️`
-          : `Welcome home! ${pName} is right beside you as an AI Companion ✨`
+          : `Welcome home! ${pName} is right beside you ❤️`
       );
     },
     [showToast]
@@ -1195,7 +1195,6 @@ export default function App() {
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                 <span style={{ width: 7, height: 7, borderRadius: '50%', background: partner?.online ? '#34d399' : '#c084fc' }} />
                 {partner?.profile?.name || (myRole === 'boyfriend' ? gfName : bfName)}
-                <span style={{ fontSize: 10, opacity: 0.72 }}>{partner?.online ? '' : '(AI)'}</span>
               </span>
               <span className="desktop-only" style={{ fontSize: 10.5, color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: 3 }}>
                 {connected ? <Wifi size={11} color="#34d399" /> : <WifiOff size={11} color="#f87171" />}
@@ -1498,7 +1497,7 @@ export default function App() {
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
                 <div style={{ fontWeight: 700, fontSize: 15 }}>
-                  Couple Interactions 💕 {!partner?.online && <span style={{ fontSize: 11, color: '#c084fc' }}>(Instant AI Mode)</span>}
+                  Couple Interactions 💕
                 </div>
                 <button className="icon-chip" onClick={() => setInteractionsOpen(false)}><X size={13} /></button>
               </div>

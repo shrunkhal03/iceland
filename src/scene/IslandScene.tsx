@@ -49,7 +49,7 @@ import { StylizedAvatar } from './Avatar';
 import { CelebrationFX } from './CelebrationFX';
 import { MemoriesGarden } from './MemoriesGarden';
 import { PrivateCinema } from './PrivateCinema';
-import { GiantCentralHeart, GrandWelcomeGate } from './WelcomeWorld';
+import { GiantCentralHeart, Golden2027Arch, GrandWelcomeGate } from './WelcomeWorld';
 
 export interface SceneHandle {
   teleportTo: (x: number, z: number, ry?: number) => void;
@@ -447,9 +447,9 @@ function SceneInner({
         };
       case 'holdhands':
         return {
-          x: a.x + rx * sign * 0.39,
+          x: a.x + rx * sign * 0.42,
           y: a.y,
-          z: a.z + rz * sign * 0.39,
+          z: a.z + rz * sign * 0.42,
           ry: a.ry,
         };
       case 'cuddle':
@@ -623,7 +623,13 @@ function SceneInner({
     } else {
       if (claspRef.current) claspRef.current.visible = false;
 
-      // Interpolate remote partner transform smoothly (real player) OR run alive AI Companion (offline!)
+      const autoHoldHands =
+        !activeAction &&
+        !partnerPlayerState?.online &&
+        (companionMode === 'follow' || companionMode === 'walk') &&
+        Boolean(preferences.allowHoldHands);
+
+      // Interpolate remote partner transform smoothly (real player) OR keep hand-in-hand / alive AI Companion (offline!)
       if (partnerPlayerState?.online) {
         aiActionRef.current = null;
         aiGreetedRef.current = false;
@@ -636,6 +642,47 @@ function SceneInner({
           while (diff > Math.PI) diff -= Math.PI * 2;
           while (diff < -Math.PI) diff += Math.PI * 2;
           partnerRyRef.current += diff * smooth;
+        }
+      } else if (autoHoldHands) {
+        // Walk hand-in-hand side-by-side naturally whenever walking together!
+        const rx = Math.cos(myRyRef.current);
+        const rz = -Math.sin(myRyRef.current);
+        const targetX = myPosRef.current.x + rx * (mySeat === 0 ? 0.84 : -0.84);
+        const targetZ = myPosRef.current.z + rz * (mySeat === 0 ? 0.84 : -0.84);
+        partnerPosRef.current.x = THREE.MathUtils.lerp(partnerPosRef.current.x, targetX, smooth);
+        partnerPosRef.current.z = THREE.MathUtils.lerp(partnerPosRef.current.z, targetZ, smooth);
+        partnerPosRef.current.y = THREE.MathUtils.lerp(
+          partnerPosRef.current.y,
+          getTerrainHeight(partnerPosRef.current.x, partnerPosRef.current.z),
+          smooth
+        );
+        let diff = myRyRef.current - partnerRyRef.current;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        partnerRyRef.current += diff * smooth;
+        aiAnimRef.current = myAnimRef.current === 'run' ? 'run' : myAnimRef.current === 'walk' ? 'walk' : 'idle';
+        aiActionRef.current = 'holdhands';
+
+        if (claspRef.current) {
+          claspRef.current.visible = true;
+          claspRef.current.position.set(
+            (myPosRef.current.x + partnerPosRef.current.x) / 2,
+            (myPosRef.current.y + partnerPosRef.current.y) / 2 + 0.94,
+            (myPosRef.current.z + partnerPosRef.current.z) / 2
+          );
+          claspRef.current.scale.setScalar(0.85 + Math.sin(t * 4.5) * 0.14);
+        }
+
+        const nowC = performance.now();
+        if (nowC - lastCompanionEmitRef.current > 500) {
+          lastCompanionEmitRef.current = nowC;
+          onCompanionMoveEmit({
+            x: Number(partnerPosRef.current.x.toFixed(2)),
+            y: Number(partnerPosRef.current.y.toFixed(2)),
+            z: Number(partnerPosRef.current.z.toFixed(2)),
+            ry: Number(partnerRyRef.current.toFixed(2)),
+            anim: aiAnimRef.current,
+          });
         }
       } else {
         // ===== AUTONOMOUS ALIVE OFFLINE AI COMPANION =====
@@ -985,6 +1032,14 @@ function SceneInner({
     ? partnerPlayerState.action
     : null;
 
+  const autoHoldHandsRender =
+    !activeAction &&
+    !partnerPlayerState?.online &&
+    !photoMomentActive &&
+    !cinemaSeated &&
+    (companionMode === 'follow' || companionMode === 'walk') &&
+    Boolean(preferences.allowHoldHands);
+
   const isLow = settings.quality === 'low';
   const isMed = settings.quality === 'medium';
 
@@ -1022,6 +1077,7 @@ function SceneInner({
       <DanceFloor celebrating={celebration.active} />
       <RomanticBeach />
       <GrandWelcomeGate boyfriendName={boyfriendName} girlfriendName={girlfriendName} />
+      <Golden2027Arch onReadLetter={onOpenLoveNotes} />
       <GiantCentralHeart onTapHeart={() => onTapCentralHeart?.()} />
       <CoupleHouse
         onOpenMemories={() => onOpenMemory(null)}
@@ -1100,6 +1156,8 @@ function SceneInner({
                 ? cinemaPose === 'lean'
                   ? 'cuddle'
                   : cinemaPose
+                : autoHoldHandsRender
+                ? 'holdhands'
                 : myActiveAction
             }
             actionRole={

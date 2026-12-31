@@ -187,10 +187,32 @@ export function NewYearStage({ countdownTarget, serverOffsetMs, celebrating }: S
   );
 }
 
+function createNeonScriptTexture(text: string, color = '#fff5f9', glow = '#ff6fa5'): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 768;
+  c.height = 192;
+  const ctx = c.getContext('2d')!;
+  ctx.clearRect(0, 0, 768, 192);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.save();
+  ctx.shadowColor = glow;
+  ctx.shadowBlur = 32;
+  ctx.font = 'italic 700 72px "Playfair Display", serif';
+  ctx.fillStyle = color;
+  ctx.fillText(text, 384, 96);
+  ctx.restore();
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 export function DanceFloor({ celebrating }: { celebrating: boolean }) {
   const y = getTerrainHeight(0, 2.5);
   const tilesRef = useRef<THREE.Group>(null);
   const discoRef = useRef<THREE.Mesh>(null);
+  const danceSignTex = useMemo(() => createNeonScriptTexture('Dance With Me ♡', '#f0f9ff', '#67e8f9'), []);
+  useEffect(() => () => danceSignTex.dispose(), [danceSignTex]);
   const palette = useMemo(
     () => ['#ff6fa5', '#c084fc', '#67e8f9', '#ffd166', '#f472b6', '#818cf8'],
     []
@@ -258,6 +280,33 @@ export function DanceFloor({ celebrating }: { celebrating: boolean }) {
           </mesh>
         </group>
       ))}
+      {/* "Dance With Me ♡" Neon Glowing Semicircle Arch & Twin DJ Speakers (matching the reel!) */}
+      <group position={[0, 0.1, -4.35]}>
+        <mesh position={[0, 0.2, 0]}>
+          <torusGeometry args={[3.9, 0.11, 10, 48, Math.PI]} />
+          <meshStandardMaterial color="#e0f2fe" emissive="#67e8f9" emissiveIntensity={2.5} />
+        </mesh>
+        <mesh position={[0, 3.0, 0.12]}>
+          <planeGeometry args={[5.6, 1.35]} />
+          <meshBasicMaterial map={danceSignTex} transparent />
+        </mesh>
+        {/* Twin DJ Speaker Towers */}
+        {[-3.6, 3.6].map((sx, i) => (
+          <group key={i} position={[sx, 0.85, 0.35]}>
+            <mesh castShadow>
+              <boxGeometry args={[0.92, 1.7, 0.72]} />
+              <meshStandardMaterial color="#18122b" roughness={0.45} />
+            </mesh>
+            {[0.38, -0.32].map((sy, j) => (
+              <mesh key={j} position={[0, sy, 0.37]} rotation={[Math.PI / 2, 0, 0]}>
+                <cylinderGeometry args={[0.26, 0.26, 0.05, 16]} />
+                <meshStandardMaterial color="#2a2248" emissive={i === 0 ? '#ff6fa5' : '#67e8f9'} emissiveIntensity={0.85} />
+              </mesh>
+            ))}
+          </group>
+        ))}
+      </group>
+
       {/* Floating spinning disco mirror ball */}
       <mesh ref={discoRef} position={[0, 5.1, 0]}>
         <icosahedronGeometry args={[0.62, 1]} />
@@ -284,24 +333,7 @@ export function RomanticBeach() {
 
   return (
     <group position={[0, y, 22]}>
-      {/* Glowing Heart Driftwood Arch facing ocean */}
-      <group position={[0, 0, 2.8]}>
-        <mesh position={[-1.4, 1.5, 0]} rotation={[0, 0, -0.35]} castShadow>
-          <torusGeometry args={[1.9, 0.18, 10, 26, Math.PI * 1.1]} />
-          <meshStandardMaterial color="#7b5246" emissive="#ff7aa8" emissiveIntensity={0.35} roughness={0.8} />
-        </mesh>
-        <mesh position={[1.4, 1.5, 0]} rotation={[0, Math.PI, -0.35]} castShadow>
-          <torusGeometry args={[1.9, 0.18, 10, 26, Math.PI * 1.1]} />
-          <meshStandardMaterial color="#7b5246" emissive="#ffd166" emissiveIntensity={0.35} roughness={0.8} />
-        </mesh>
-        {/* Glowing neon heart inside arch apex */}
-        <mesh position={[0, 3.1, 0]}>
-          <octahedronGeometry args={[0.38, 1]} />
-          <meshStandardMaterial color="#ffb3d1" emissive="#ff4d6d" emissiveIntensity={2.2} />
-        </mesh>
-      </group>
-
-      {/* Cozy picnic blanket & pillows */}
+      {/* Cozy moonlit beach picnic blanket & pillows (overlapping double-ring arch removed for clean gate view!) */}
       <mesh position={[0, 0.06, -1.2]} rotation={[-Math.PI / 2, 0, 0.12]} receiveShadow>
         <planeGeometry args={[4.2, 3.2]} />
         <meshStandardMaterial color="#6d285c" roughness={0.92} />
@@ -350,10 +382,16 @@ export function CoupleHouse({
   onOpenCinema?: () => void;
 } = {}) {
   const y = getTerrainHeight(-16, 3);
-  const woodTex = useMemo(() => createWoodTexture('#6b4436', '#45281e'), []);
+  const woodTex = useMemo(() => createWoodTexture('#5c332c', '#3d1f1c'), []);
+  const gallerySignTex = useMemo(() => createNeonScriptTexture('THE LOVE GALLERY', '#fff7e6', '#ffd166'), []);
+  const insideSignTex = useMemo(() => createNeonScriptTexture('Our Gallery ♥', '#ffe4f2', '#ff6fa5'), []);
   const swingRef = useRef<THREE.Group>(null);
 
-  useEffect(() => () => woodTex.dispose(), [woodTex]);
+  useEffect(() => () => {
+    woodTex.dispose();
+    gallerySignTex.dispose();
+    insideSignTex.dispose();
+  }, [woodTex, gallerySignTex, insideSignTex]);
 
   useFrame((state) => {
     if (swingRef.current) {
@@ -368,19 +406,35 @@ export function CoupleHouse({
         <boxGeometry args={[9.2, 0.36, 7.6]} />
         <meshStandardMaterial map={woodTex} roughness={0.62} />
       </mesh>
-      {/* Back & side architectural walls */}
+      {/* Back & side deep burgundy velvet gallery walls (matching the reel!) */}
       <mesh position={[0, 2.35, -3.1]} castShadow receiveShadow>
         <boxGeometry args={[8.0, 4.0, 0.3]} />
-        <meshStandardMaterial color="#322042" roughness={0.65} />
+        <meshStandardMaterial color="#4a152e" roughness={0.68} />
       </mesh>
       <mesh position={[-3.85, 2.35, 0]} castShadow receiveShadow>
         <boxGeometry args={[0.3, 4.0, 6.2]} />
-        <meshStandardMaterial color="#3c264f" roughness={0.65} />
+        <meshStandardMaterial color="#571b38" roughness={0.68} />
       </mesh>
       <mesh position={[3.85, 2.35, 0]} castShadow receiveShadow>
         <boxGeometry args={[0.3, 4.0, 6.2]} />
-        <meshStandardMaterial color="#3c264f" roughness={0.65} />
+        <meshStandardMaterial color="#571b38" roughness={0.68} />
       </mesh>
+      {/* Glowing "THE LOVE GALLERY" Exterior Sign & "Our Gallery ♥" Inside Script */}
+      <mesh position={[0, 5.2, 3.85]}>
+        <planeGeometry args={[5.4, 1.3]} />
+        <meshBasicMaterial map={gallerySignTex} transparent />
+      </mesh>
+      <mesh position={[0, 3.5, -2.92]}>
+        <planeGeometry args={[3.8, 0.92]} />
+        <meshBasicMaterial map={insideSignTex} transparent />
+      </mesh>
+      {/* Bright glowing roofline marquee bulbs */}
+      {[-4.2, -3.0, -1.8, -0.6, 0.6, 1.8, 3.0, 4.2].map((bx, i) => (
+        <mesh key={i} position={[bx, 4.46, 3.92]}>
+          <sphereGeometry args={[0.1, 8, 8]} />
+          <meshStandardMaterial color="#fff8cc" emissive={i % 2 === 0 ? '#ffd166' : '#ff6fa5'} emissiveIntensity={3.0} />
+        </mesh>
+      ))}
 
       {/* Modern glass side accent panels */}
       <mesh position={[-3.7, 2.2, 1.4]}>

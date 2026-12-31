@@ -1,16 +1,17 @@
 {
-  "LOVELKU7": {
-    "id": "LOVELKU7",
-    "createdAt": 1798696940233,
-    "boyfriendName": "Shanku",
-    "girlfriendName": "Divu",
+  "LOVE3CT5": {
+    "id": "LOVE3CT5",
+    "createdAt": 1798703589684,
+    "boyfriendName": "Alex",
+    "girlfriendName": "Sarah",
+    "couplePhotoUrl": "",
     "seats": [
       {
-        "token": "3b0d9128-302b-4464-992d-1f97da8f487a",
+        "token": "fca13172-e164-4c4b-b7d1-ae64003074cf",
         "role": "boyfriend",
         "claimed": true,
         "profile": {
-          "name": "Shanku",
+          "name": "Alex",
           "hairStyle": "quiff",
           "hairColor": "#24191e",
           "outfitStyle": "jacket",
@@ -22,21 +23,21 @@
           "bodyType": "masculine"
         },
         "pos": {
-          "x": 1.4,
+          "x": 6.524,
           "y": 0.88,
-          "z": 6.5,
-          "ry": 3.142,
+          "z": 19.18,
+          "ry": 0.062,
           "vx": 0,
           "vz": 0,
           "anim": "idle"
         }
       },
       {
-        "token": "9de08b19-3fb2-421c-bea5-209ba5b93180",
+        "token": "8c2f924e-6bf0-45c9-991e-73f26f403782",
         "role": "girlfriend",
         "claimed": false,
         "profile": {
-          "name": "Divu",
+          "name": "Sarah",
           "hairStyle": "long",
           "hairColor": "#4b2c26",
           "outfitStyle": "dress",
@@ -48,39 +49,45 @@
           "bodyType": "feminine"
         },
         "pos": {
-          "x": 1.4,
-          "y": 0.9,
-          "z": 6.5,
-          "ry": 3.141592653589793,
+          "x": 6.42,
+          "y": 0.88,
+          "z": 17.59,
+          "ry": 0.06,
           "anim": "idle"
         }
       }
     ],
+    "companionMode": "follow",
+    "preferences": {
+      "allowHug": true,
+      "allowKiss": true,
+      "allowDance": true,
+      "allowSleep": true,
+      "allowHoldHands": true,
+      "allowCuddle": true,
+      "allowSit": true,
+      "aiAutoGreet": true,
+      "aiAutoAffection": true
+    },
+    "memories": [],
+    "loveNotes": [],
+    "lastLocation": "memories",
     "chat": [
       {
-        "id": "5393ab2d-9b07-45d6-bcc4-afc7fc182591",
+        "id": "f1ec682e-a351-490c-b93f-a194785339fe",
         "seat": "system",
         "name": "Midnight Island",
-        "text": "Shanku created Midnight Island for Shanku ❤️ Divu",
-        "timestamp": 1798696940250,
+        "text": "Alex created Midnight Island for Alex ❤️ Sarah",
+        "timestamp": 1798703589698,
         "kind": "system",
         "reactions": {}
       },
       {
-        "id": "d2ce542c-527c-4164-a847-976ee7c4d520",
+        "id": "1fbd092f-7aed-48c1-a974-fc4f69cc190b",
         "seat": "system",
         "name": "Midnight Island",
-        "text": "Shanku stepped away (waiting to reconnect...)",
-        "timestamp": 1798696984496,
-        "kind": "system",
-        "reactions": {}
-      },
-      {
-        "id": "ed86276e-6c67-4f4d-ac3d-97e61b6e1f28",
-        "seat": "system",
-        "name": "Midnight Island",
-        "text": "Shanku stepped away (waiting to reconnect...)",
-        "timestamp": 1798697024886,
+        "text": "Alex went offline — their AI companion will stay right beside you ❤️",
+        "timestamp": 1798703650567,
         "kind": "system",
         "reactions": {}
       }
@@ -91,7 +98,7 @@
       "kind": "synth",
       "playing": true,
       "positionSec": 0,
-      "updatedAt": 1798696940236,
+      "updatedAt": 1798703589687,
       "playlist": [
         {
           "id": "moonlit-celesta",
@@ -116,20 +123,39 @@
         }
       ]
     },
+    "cinema": {
+      "environment": "outdoor",
+      "videoId": "starlight-reel",
+      "title": "Starlight Memories Reel",
+      "kind": "reel",
+      "playing": true,
+      "positionSec": 0,
+      "updatedAt": 1798703589687,
+      "lightsDimmed": false,
+      "rainAmbience": false,
+      "videos": [
+        {
+          "id": "starlight-reel",
+          "title": "Starlight Memories Reel",
+          "kind": "reel"
+        }
+      ]
+    },
     "countdownTarget": 1798741800000
   },
-  "LOVE4U8C": {
-    "id": "LOVE4U8C",
-    "createdAt": 1798697153898,
-    "boyfriendName": "Divu",
-    "girlfriendName": "Shanku",
+  "LOVEFRSG": {
+    "id": "LOVEFRSG",
+    "createdAt": 1798726607629,
+    "boyfriendName": "Alex",
+    "girlfriendName": "Sarah",
+    "couplePhotoUrl": "",
     "seats": [
       {
-        "token": "c8f89a9d-aca7-46f7-8f15-1ccc076f63d2",
+        "token": "7b99fadb-0b02-41b5-b71b-b8cf17f0c615",
         "role": "boyfriend",
         "claimed": true,
         "profile": {
-          "name": "Divu",
+          "name": "Alex",
           "hairStyle": "quiff",
           "hairColor": "#24191e",
           "outfitStyle": "jacket",
@@ -141,21 +167,21 @@
           "bodyType": "masculine"
         },
         "pos": {
-          "x": 12.851,
-          "y": 0.9,
-          "z": 5.192,
-          "ry": 2.693,
+          "x": -0.875,
+          "y": 0.55,
+          "z": 24.5,
+          "ry": 1.571,
           "vx": 0,
           "vz": 0,
           "anim": "idle"
         }
       },
       {
-        "token": "3e618bee-449e-43b5-a36b-15d6f15b8431",
+        "token": "31f391d3-6bbf-4c07-a66e-0a4e667e009a",
         "role": "girlfriend",
-        "claimed": true,
+        "claimed": false,
         "profile": {
-          "name": "Shanku",
+          "name": "Sarah",
           "hairStyle": "long",
           "hairColor": "#4b2c26",
           "outfitStyle": "dress",
@@ -167,86 +193,36 @@
           "bodyType": "feminine"
         },
         "pos": {
-          "x": 11.5,
-          "y": 0.9,
-          "z": 8,
-          "ry": 1.571,
-          "vx": 0,
-          "vz": 0,
+          "x": 0.25,
+          "y": 0.55,
+          "z": 24.5,
+          "ry": 4.71,
           "anim": "idle"
         }
       }
     ],
+    "companionMode": "follow",
+    "preferences": {
+      "allowHug": true,
+      "allowKiss": true,
+      "allowDance": true,
+      "allowSleep": true,
+      "allowHoldHands": true,
+      "allowCuddle": true,
+      "allowSit": true,
+      "aiAutoGreet": true,
+      "aiAutoAffection": true
+    },
+    "memories": [],
+    "loveNotes": [],
+    "lastLocation": "beach",
     "chat": [
       {
-        "id": "b8ed824c-c342-4538-83fb-f7aacb418ea9",
+        "id": "7315d608-437e-44f0-ac19-cc78ccb19cd4",
         "seat": "system",
         "name": "Midnight Island",
-        "text": "Divu created Midnight Island for Divu ❤️ Shanku",
-        "timestamp": 1798697153901,
-        "kind": "system",
-        "reactions": {}
-      },
-      {
-        "id": "2f305825-4700-47b3-bfa4-b5a5a12172ab",
-        "seat": "system",
-        "name": "Midnight Island",
-        "text": "Divu stepped away (waiting to reconnect...)",
-        "timestamp": 1798697207825,
-        "kind": "system",
-        "reactions": {}
-      },
-      {
-        "id": "08ab33cc-f709-4cfc-8711-969492155835",
-        "seat": "system",
-        "name": "Midnight Island",
-        "text": "Shanku joined our island! Let’s celebrate 2027 together ✨",
-        "timestamp": 1798697214293,
-        "kind": "system",
-        "reactions": {}
-      },
-      {
-        "id": "1809d274-6aa8-4275-bec1-54eae1c5b10b",
-        "seat": "system",
-        "name": "Midnight Island",
-        "text": "Divu created Midnight Island for Divu ❤️ Shanku",
-        "timestamp": 1798697282374,
-        "kind": "system",
-        "reactions": {}
-      },
-      {
-        "id": "8bc69a1c-1cc1-4d70-962c-e26cb9a31647",
-        "seat": "system",
-        "name": "Midnight Island",
-        "text": "🎆 Shanku triggered the Midnight Celebration! Happy New Year 2027 ❤️",
-        "timestamp": 1798697298106,
-        "kind": "system",
-        "reactions": {}
-      },
-      {
-        "id": "a4eaca0d-178a-4892-83c8-7203f1f684db",
-        "seat": "system",
-        "name": "Midnight Island",
-        "text": "🚶 Shanku is now following Divu",
-        "timestamp": 1798697300855,
-        "kind": "system",
-        "reactions": {}
-      },
-      {
-        "id": "a9798b94-9757-4432-b023-93a96fc97f9a",
-        "seat": "system",
-        "name": "Midnight Island",
-        "text": "Shanku stepped away (waiting to reconnect...)",
-        "timestamp": 1798697491566,
-        "kind": "system",
-        "reactions": {}
-      },
-      {
-        "id": "d9cd0ef5-21ad-4cee-b35e-e4362cb0be9d",
-        "seat": "system",
-        "name": "Midnight Island",
-        "text": "Divu stepped away (waiting to reconnect...)",
-        "timestamp": 1798697492268,
+        "text": "Alex created Midnight Island for Alex ❤️ Sarah",
+        "timestamp": 1798726607641,
         "kind": "system",
         "reactions": {}
       }
@@ -257,7 +233,7 @@
       "kind": "synth",
       "playing": true,
       "positionSec": 0,
-      "updatedAt": 1798697153899,
+      "updatedAt": 1798726607631,
       "playlist": [
         {
           "id": "moonlit-celesta",
@@ -279,6 +255,339 @@
           "artist": "Midnight Island",
           "kind": "synth",
           "durationSec": 0
+        }
+      ]
+    },
+    "cinema": {
+      "environment": "outdoor",
+      "videoId": "starlight-reel",
+      "title": "Starlight Memories Reel",
+      "kind": "reel",
+      "playing": true,
+      "positionSec": 0,
+      "updatedAt": 1798726607632,
+      "lightsDimmed": false,
+      "rainAmbience": false,
+      "videos": [
+        {
+          "id": "starlight-reel",
+          "title": "Starlight Memories Reel",
+          "kind": "reel"
+        }
+      ]
+    },
+    "countdownTarget": 1798741800000
+  },
+  "LOVEXAQJ": {
+    "id": "LOVEXAQJ",
+    "createdAt": 1798727115882,
+    "boyfriendName": "Alex",
+    "girlfriendName": "Sarah",
+    "couplePhotoUrl": "",
+    "seats": [
+      {
+        "token": "daf90ee2-c519-4eff-9b19-58aaed87e925",
+        "role": "boyfriend",
+        "claimed": true,
+        "profile": {
+          "name": "Alex",
+          "hairStyle": "quiff",
+          "hairColor": "#24191e",
+          "outfitStyle": "jacket",
+          "outfitColor": "#2e256b",
+          "accentColor": "#ffd166",
+          "skinTone": "#f8d0b8",
+          "accessory": "none",
+          "eyeColor": "#4f46e5",
+          "bodyType": "masculine"
+        },
+        "pos": {
+          "x": 10.066,
+          "y": 0.88,
+          "z": 15.193,
+          "ry": -0.009,
+          "vx": 0,
+          "vz": 0,
+          "anim": "idle"
+        }
+      },
+      {
+        "token": "c48f18b2-363d-4dc9-b8b3-b9ef196716b8",
+        "role": "girlfriend",
+        "claimed": false,
+        "profile": {
+          "name": "Sarah",
+          "hairStyle": "long",
+          "hairColor": "#4b2c26",
+          "outfitStyle": "dress",
+          "outfitColor": "#ff6fa5",
+          "accentColor": "#ffd166",
+          "skinTone": "#ffe5d9",
+          "accessory": "flowercrown",
+          "eyeColor": "#7c3aed",
+          "bodyType": "feminine"
+        },
+        "pos": {
+          "x": 10.05,
+          "y": 0.88,
+          "z": 13.65,
+          "ry": 0.01,
+          "anim": "idle"
+        }
+      }
+    ],
+    "companionMode": "follow",
+    "preferences": {
+      "allowHug": true,
+      "allowKiss": true,
+      "allowDance": true,
+      "allowSleep": true,
+      "allowHoldHands": true,
+      "allowCuddle": true,
+      "allowSit": true,
+      "aiAutoGreet": true,
+      "aiAutoAffection": true
+    },
+    "memories": [],
+    "loveNotes": [],
+    "lastLocation": "house",
+    "chat": [
+      {
+        "id": "85a5736d-c8bc-45de-9be3-7148c5e5626a",
+        "seat": "system",
+        "name": "Midnight Island",
+        "text": "Alex created Midnight Island for Alex ❤️ Sarah",
+        "timestamp": 1798727115884,
+        "kind": "system",
+        "reactions": {}
+      },
+      {
+        "id": "e00acb37-4090-4129-b627-e2393304a834",
+        "seat": "system",
+        "name": "Midnight Island",
+        "text": "Alex went offline — their AI companion will stay right beside you ❤️",
+        "timestamp": 1798727121292,
+        "kind": "system",
+        "reactions": {}
+      },
+      {
+        "id": "f0bbb2fe-fc21-47f4-b85e-83f74a6ce88e",
+        "seat": "system",
+        "name": "Midnight Island",
+        "text": "Alex went offline — their AI companion will stay right beside you ❤️",
+        "timestamp": 1798727148576,
+        "kind": "system",
+        "reactions": {}
+      },
+      {
+        "id": "4503ae73-63e2-4404-a02c-513c61c2991d",
+        "seat": "system",
+        "name": "Midnight Island",
+        "text": "Alex went offline — their AI companion will stay right beside you ❤️",
+        "timestamp": 1798727153959,
+        "kind": "system",
+        "reactions": {}
+      },
+      {
+        "id": "23cca93b-b6b6-4753-930c-424a6b2cf39b",
+        "seat": "system",
+        "name": "Midnight Island",
+        "text": "🎆 Alex triggered the Midnight Celebration! Happy New Year 2027 ❤️",
+        "timestamp": 1798727190507,
+        "kind": "system",
+        "reactions": {}
+      },
+      {
+        "id": "af5cc65f-37b8-4815-8f6f-ee4e82d76f1e",
+        "seat": "system",
+        "name": "Midnight Island",
+        "text": "Alex went offline — their AI companion will stay right beside you ❤️",
+        "timestamp": 1798727227693,
+        "kind": "system",
+        "reactions": {}
+      }
+    ],
+    "music": {
+      "trackId": "moonlit-celesta",
+      "title": "Moonlit Celesta",
+      "kind": "synth",
+      "playing": true,
+      "positionSec": 0,
+      "updatedAt": 1798727115882,
+      "playlist": [
+        {
+          "id": "moonlit-celesta",
+          "title": "Moonlit Celesta",
+          "artist": "Midnight Island",
+          "kind": "synth",
+          "durationSec": 0
+        },
+        {
+          "id": "starlight-waltz",
+          "title": "Starlight Waltz",
+          "artist": "Midnight Island",
+          "kind": "synth",
+          "durationSec": 0
+        },
+        {
+          "id": "midnight-dance",
+          "title": "Midnight Dance",
+          "artist": "Midnight Island",
+          "kind": "synth",
+          "durationSec": 0
+        }
+      ]
+    },
+    "cinema": {
+      "environment": "outdoor",
+      "videoId": "starlight-reel",
+      "title": "Starlight Memories Reel",
+      "kind": "reel",
+      "playing": true,
+      "positionSec": 0,
+      "updatedAt": 1798727115882,
+      "lightsDimmed": false,
+      "rainAmbience": false,
+      "videos": [
+        {
+          "id": "starlight-reel",
+          "title": "Starlight Memories Reel",
+          "kind": "reel"
+        }
+      ]
+    },
+    "countdownTarget": 1798741800000
+  },
+  "LOVERCPL": {
+    "id": "LOVERCPL",
+    "createdAt": 1798727387204,
+    "boyfriendName": "Alex",
+    "girlfriendName": "Sarah",
+    "couplePhotoUrl": "",
+    "seats": [
+      {
+        "token": "a499c57e-c0cc-4388-8955-60ae79769b9f",
+        "role": "boyfriend",
+        "claimed": true,
+        "profile": {
+          "name": "Alex",
+          "hairStyle": "quiff",
+          "hairColor": "#24191e",
+          "outfitStyle": "jacket",
+          "outfitColor": "#2e256b",
+          "accentColor": "#ffd166",
+          "skinTone": "#f8d0b8",
+          "accessory": "none",
+          "eyeColor": "#4f46e5",
+          "bodyType": "masculine"
+        },
+        "pos": {
+          "x": -1.1,
+          "y": 0.897,
+          "z": 10.297,
+          "ry": 3.142,
+          "vx": 0,
+          "vz": 0,
+          "anim": "idle"
+        }
+      },
+      {
+        "token": "ba5f1e28-8f40-4eaf-b7fd-53c5aa3022a5",
+        "role": "girlfriend",
+        "claimed": false,
+        "profile": {
+          "name": "Sarah",
+          "hairStyle": "long",
+          "hairColor": "#4b2c26",
+          "outfitStyle": "dress",
+          "outfitColor": "#ff6fa5",
+          "accentColor": "#ffd166",
+          "skinTone": "#ffe5d9",
+          "accessory": "flowercrown",
+          "eyeColor": "#7c3aed",
+          "bodyType": "feminine"
+        },
+        "pos": {
+          "x": -1.94,
+          "y": 0.89,
+          "z": 10.72,
+          "ry": 3.14,
+          "anim": "walk"
+        }
+      }
+    ],
+    "companionMode": "follow",
+    "preferences": {
+      "allowHug": true,
+      "allowKiss": true,
+      "allowDance": true,
+      "allowSleep": true,
+      "allowHoldHands": true,
+      "allowCuddle": true,
+      "allowSit": true,
+      "aiAutoGreet": true,
+      "aiAutoAffection": true
+    },
+    "memories": [],
+    "loveNotes": [],
+    "lastLocation": "dance",
+    "chat": [
+      {
+        "id": "2eb87966-be61-4ad1-b28e-86bbfcea2353",
+        "seat": "system",
+        "name": "Midnight Island",
+        "text": "Alex created Midnight Island for Alex ❤️ Sarah",
+        "timestamp": 1798727387206,
+        "kind": "system",
+        "reactions": {}
+      }
+    ],
+    "music": {
+      "trackId": "moonlit-celesta",
+      "title": "Moonlit Celesta",
+      "kind": "synth",
+      "playing": true,
+      "positionSec": 0,
+      "updatedAt": 1798727387204,
+      "playlist": [
+        {
+          "id": "moonlit-celesta",
+          "title": "Moonlit Celesta",
+          "artist": "Midnight Island",
+          "kind": "synth",
+          "durationSec": 0
+        },
+        {
+          "id": "starlight-waltz",
+          "title": "Starlight Waltz",
+          "artist": "Midnight Island",
+          "kind": "synth",
+          "durationSec": 0
+        },
+        {
+          "id": "midnight-dance",
+          "title": "Midnight Dance",
+          "artist": "Midnight Island",
+          "kind": "synth",
+          "durationSec": 0
+        }
+      ]
+    },
+    "cinema": {
+      "environment": "outdoor",
+      "videoId": "starlight-reel",
+      "title": "Starlight Memories Reel",
+      "kind": "reel",
+      "playing": true,
+      "positionSec": 0,
+      "updatedAt": 1798727387204,
+      "lightsDimmed": false,
+      "rainAmbience": false,
+      "videos": [
+        {
+          "id": "starlight-reel",
+          "title": "Starlight Memories Reel",
+          "kind": "reel"
         }
       ]
     },

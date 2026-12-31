@@ -332,6 +332,43 @@ export function PrivateCinema({
           <planeGeometry args={[7.5, 4.22]} />
           <meshBasicMaterial map={screenTex} toneMapped={false} />
         </mesh>
+
+        {/* Colorful Celebration Balloons Garland framing Screen (matching the reel!) */}
+        {[
+          [-4.0, 2.25, '#ff4d6d'],
+          [-3.4, 2.4, '#ffd166'],
+          [-2.6, 2.42, '#4ade80'],
+          [-1.6, 2.45, '#ff6fa5'],
+          [1.6, 2.45, '#67e8f9'],
+          [2.6, 2.42, '#ffd166'],
+          [3.4, 2.4, '#c084fc'],
+          [4.0, 2.25, '#ff4d6d'],
+          [-4.1, 1.4, '#fb923c'],
+          [-4.1, 0.5, '#67e8f9'],
+          [4.1, 1.4, '#ff6fa5'],
+          [4.1, 0.5, '#4ade80'],
+        ].map(([bx, by, col], i) => (
+          <mesh key={i} position={[Number(bx), Number(by), 0.16]}>
+            <sphereGeometry args={[0.26, 10, 10]} />
+            <meshStandardMaterial color={String(col)} emissive={String(col)} emissiveIntensity={0.4} roughness={0.28} />
+          </mesh>
+        ))}
+
+        {/* Twin Tall Studio Speaker Towers flanking Cinema Screen */}
+        {[-4.55, 4.55].map((sx, i) => (
+          <group key={i} position={[sx, -0.7, 0.25]}>
+            <mesh castShadow>
+              <boxGeometry args={[1.05, 3.1, 0.78]} />
+              <meshStandardMaterial color="#181129" roughness={0.42} />
+            </mesh>
+            {[0.72, -0.25, -1.0].map((sy, j) => (
+              <mesh key={j} position={[0, sy, 0.4]} rotation={[Math.PI / 2, 0, 0]}>
+                <cylinderGeometry args={[0.3, 0.3, 0.05, 16]} />
+                <meshStandardMaterial color="#2a2248" emissive={j === 0 ? '#ffd166' : '#ff6fa5'} emissiveIntensity={0.8} />
+              </mesh>
+            ))}
+          </group>
+        ))}
       </group>
 
       {/* Soft cinematic screen bounce light illuminating the couple on the sofa! */}

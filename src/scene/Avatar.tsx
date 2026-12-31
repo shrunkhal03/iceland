@@ -52,8 +52,8 @@ export function StylizedAvatar({
   const nameTex = useMemo(
     () =>
       createNameTagTexture(
-        isAiCompanion ? `${profile.name} • AI` : profile.name,
-        isAiCompanion ? '#c084fc' : profile.outfitColor || '#ff6fa5',
+        profile.name,
+        profile.outfitColor || '#ff6fa5',
         online || isAiCompanion
       ),
     [profile.name, profile.outfitColor, online, isAiCompanion]
@@ -167,22 +167,22 @@ export function StylizedAvatar({
             spineRotZ = Math.sin(t * freq) * 0.03;
           }
 
-          // Initiator is on the left (-X), reaches RIGHT arm slightly forward & inward to meet partner's LEFT hand
+          // Exact calibrated inner-arm clasp so hands meet cleanly at midpoint (sep = 0.42m)
           if (actionRole === 'initiator') {
-            armRX = -0.34 + (isMoving ? Math.sin(t * freq) * 0.08 : Math.sin(t * 1.8) * 0.05);
-            armRZ = 0.56;
-            foreRX = -0.32;
+            armRX = -0.18 + (isMoving ? Math.sin(t * freq) * 0.06 : Math.sin(t * 1.8) * 0.03);
+            armRZ = 0.36;
+            foreRX = -0.22;
             armLX = isMoving ? -Math.sin(t * freq) * (legAmp * 0.72) : 0;
-            armLZ = 0.14;
-            headRotZ = -0.08;
+            armLZ = 0.1;
+            headRotZ = -0.06;
           } else {
-            // Responder is on the right (+X), reaches LEFT arm inward to clasp!
-            armLX = -0.34 + (isMoving ? Math.sin(t * freq) * 0.08 : Math.sin(t * 1.8) * 0.05);
-            armLZ = -0.56;
-            foreLX = -0.32;
+            // Responder reaches opposite inner arm to clasp cleanly!
+            armLX = -0.18 + (isMoving ? Math.sin(t * freq) * 0.06 : Math.sin(t * 1.8) * 0.03);
+            armLZ = -0.36;
+            foreLX = -0.22;
             armRX = isMoving ? Math.sin(t * freq) * (legAmp * 0.72) : 0;
-            armRZ = -0.14;
-            headRotZ = 0.08;
+            armRZ = -0.1;
+            headRotZ = 0.06;
           }
           blushOpacity = 0.62;
           mouthScaleX = isMoving ? 1.22 : 1.1;

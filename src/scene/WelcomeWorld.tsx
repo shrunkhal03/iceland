@@ -63,6 +63,76 @@ function createWelcomeBannerTexture(bfName: string, gfName: string): THREE.Canva
   return tex;
 }
 
+function create2027LetterTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 768;
+  c.height = 256;
+  const ctx = c.getContext('2d')!;
+  ctx.clearRect(0, 0, 768, 256);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.save();
+  ctx.shadowColor = '#fff7cc';
+  ctx.shadowBlur = 38;
+  ctx.font = '800 184px Outfit, sans-serif';
+  ctx.fillStyle = '#fffdf2';
+  ctx.fillText('2027', 384, 134);
+  ctx.restore();
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+export function Golden2027Arch({ onReadLetter }: { onReadLetter?: () => void }) {
+  const y = getTerrainHeight(7.2, 21.8);
+  const numTex = useMemo(() => create2027LetterTexture(), []);
+  useEffect(() => () => numTex.dispose(), [numTex]);
+
+  return (
+    <group
+      position={[7.2, y, 21.8]}
+      rotation={[0, -0.35, 0]}
+      onClick={(e) => { e.stopPropagation(); onReadLetter?.(); }}
+      onPointerOver={() => { document.body.style.cursor = 'pointer'; }}
+      onPointerOut={() => { document.body.style.cursor = 'auto'; }}
+    >
+      {/* Glowing bright semicircular 2027 light arch lined with bulbs */}
+      <mesh position={[0, 0.2, 0]}>
+        <torusGeometry args={[3.1, 0.1, 10, 48, Math.PI]} />
+        <meshStandardMaterial color="#fff8cc" emissive="#ffd166" emissiveIntensity={2.6} />
+      </mesh>
+      {Array.from({ length: 15 }).map((_, i) => {
+        const a = (i / 14) * Math.PI;
+        return (
+          <mesh key={i} position={[Math.cos(a) * 3.1, 0.2 + Math.sin(a) * 3.1, 0.08]}>
+            <sphereGeometry args={[0.12, 8, 8]} />
+            <meshStandardMaterial color="#fff" emissive="#ffe599" emissiveIntensity={3.0} />
+          </mesh>
+        );
+      })}
+      {/* Huge illuminated 2027 text */}
+      <mesh position={[0, 1.38, 0.05]}>
+        <planeGeometry args={[4.9, 1.75]} />
+        <meshBasicMaterial map={numTex} transparent />
+      </mesh>
+      {/* Flanking glowing wooden lantern boxes & roses */}
+      {[-2.4, 2.4].map((lx, i) => (
+        <group key={i} position={[lx, 0, 1.3]}>
+          <mesh position={[0, 0.28, 0]}>
+            <boxGeometry args={[0.42, 0.56, 0.42]} />
+            <meshStandardMaterial color="#fff4cc" emissive="#ffd166" emissiveIntensity={1.6} />
+          </mesh>
+          <mesh position={[0, 0.58, 0]}>
+            <boxGeometry args={[0.48, 0.08, 0.48]} />
+            <meshStandardMaterial color="#2c1d3d" />
+          </mesh>
+        </group>
+      ))}
+      <pointLight position={[0, 1.8, 1.2]} color="#ffd166" intensity={9} distance={14} decay={1.8} />
+    </group>
+  );
+}
+
 export function GrandWelcomeGate({ boyfriendName, girlfriendName }: WelcomeGateProps) {
   const y = getTerrainHeight(0, 21.5);
   const bannerTex = useMemo(
@@ -73,6 +143,44 @@ export function GrandWelcomeGate({ boyfriendName, girlfriendName }: WelcomeGateP
 
   return (
     <group position={[0, y, 21.5]}>
+      {/* Wooden Plank Welcome Pier / Boardwalk matching the reel! */}
+      <group position={[0, -0.02, 2.2]}>
+        {Array.from({ length: 14 }).map((_, i) => (
+          <mesh key={i} position={[0, 0, -2.6 + i * 0.62]} receiveShadow castShadow>
+            <boxGeometry args={[4.2, 0.14, 0.54]} />
+            <meshStandardMaterial color={i % 2 === 0 ? '#6e4736' : '#5f3b2c'} roughness={0.78} />
+          </mesh>
+        ))}
+        {/* Pier side railing posts & warm glowing lantern globes */}
+        {[-2.0, 2.0].map((rx) =>
+          [-1.5, 0.8, 3.1, 5.1].map((rz, j) => (
+            <group key={`${rx}-${j}`} position={[rx, 0.05, rz]}>
+              <mesh position={[0, 0.48, 0]}>
+                <cylinderGeometry args={[0.06, 0.075, 0.96, 8]} />
+                <meshStandardMaterial color="#4a2e23" />
+              </mesh>
+              <mesh position={[0, 1.0, 0]}>
+                <sphereGeometry args={[0.14, 10, 8]} />
+                <meshStandardMaterial color="#fff8cc" emissive={j % 2 === 0 ? '#ffd166' : '#ff6fa5'} emissiveIntensity={2.4} />
+              </mesh>
+            </group>
+          ))
+        )}
+      </group>
+
+      {/* Hanging glowing red/pink festive lanterns under the welcome arch */}
+      {[-2.8, -1.6, 1.6, 2.8].map((lx, i) => (
+        <group key={i} position={[lx, 4.15 - Math.abs(lx) * 0.18, 0.35]}>
+          <mesh position={[0, 0.25, 0]}>
+            <cylinderGeometry args={[0.015, 0.015, 0.5, 5]} />
+            <meshBasicMaterial color="#ffd166" />
+          </mesh>
+          <mesh>
+            <sphereGeometry args={[0.2, 10, 8]} />
+            <meshStandardMaterial color="#ff4d6d" emissive={i % 2 === 0 ? '#ff4d6d' : '#ffd166'} emissiveIntensity={2.2} />
+          </mesh>
+        </group>
+      ))}
       {/* Grand ornate marble & gold entrance pillars */}
       {[-4.4, 4.4].map((px, i) => (
         <group key={i} position={[px, 0, 0]}>
@@ -116,20 +224,20 @@ export function GrandWelcomeGate({ boyfriendName, girlfriendName }: WelcomeGateP
         <meshStandardMaterial color="#ff6fa5" emissive="#ff4d6d" emissiveIntensity={1.8} />
       </mesh>
 
-      {/* Personalized Double-Sided 3D Welcome Banner */}
-      <group position={[0, 5.4, 0]}>
+      {/* Personalized Double-Sided 3D Welcome Banner (clean framing above avatars) */}
+      <group position={[0, 4.7, 0]}>
         <mesh castShadow>
-          <boxGeometry args={[8.1, 3.05, 0.24]} />
+          <boxGeometry args={[7.4, 2.6, 0.22]} />
           <meshStandardMaterial color="#1d0d36" metalness={0.5} roughness={0.3} />
         </mesh>
         {/* Front (facing spawn south +Z) */}
-        <mesh position={[0, 0, 0.13]}>
-          <planeGeometry args={[7.8, 2.8]} />
+        <mesh position={[0, 0, 0.12]}>
+          <planeGeometry args={[7.1, 2.4]} />
           <meshBasicMaterial map={bannerTex} />
         </mesh>
         {/* Back (visible looking south from heart) */}
-        <mesh position={[0, 0, -0.13]} rotation={[0, Math.PI, 0]}>
-          <planeGeometry args={[7.8, 2.8]} />
+        <mesh position={[0, 0, -0.12]} rotation={[0, Math.PI, 0]}>
+          <planeGeometry args={[7.1, 2.4]} />
           <meshBasicMaterial map={bannerTex} />
         </mesh>
       </group>

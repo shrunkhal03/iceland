@@ -47,18 +47,18 @@ export function OceanWater() {
             // Fresnel water reflection feel
             float fresnel = pow(1.0 - max(dot(viewDir, normal), 0.0), 3.2);
 
-            vec3 deepOcean = vec3(0.03, 0.06, 0.22);
-            vec3 midOcean = vec3(0.07, 0.14, 0.38);
-            vec3 bioCyan = vec3(0.14, 0.65, 0.88);
-            vec3 skyReflect = vec3(0.26, 0.16, 0.44);
+            vec3 deepOcean = vec3(0.04, 0.14, 0.34);
+            vec3 midOcean = vec3(0.08, 0.36, 0.56);
+            vec3 bioCyan = vec3(0.18, 0.85, 0.96);
+            vec3 skyReflect = vec3(0.32, 0.2, 0.52);
 
             vec3 col = mix(midOcean, deepOcean, smoothstep(26.0, 95.0, dist));
-            col = mix(col, skyReflect, fresnel * 0.72);
+            col = mix(col, skyReflect, fresnel * 0.65);
 
-            // Bioluminescent shoreline ring glow
-            float shoreFoam = smoothstep(34.5, 30.2, dist) * smoothstep(24.0, 30.5, dist);
-            float pulse = 0.7 + 0.3 * sin(uTime * 2.2 - dist * 1.8);
-            col += bioCyan * shoreFoam * 0.42 * pulse;
+            // Vibrant bioluminescent turquoise shoreline ring glow
+            float shoreFoam = smoothstep(37.5, 29.5, dist) * smoothstep(22.0, 30.0, dist);
+            float pulse = 0.75 + 0.25 * sin(uTime * 2.2 - dist * 1.8);
+            col += bioCyan * shoreFoam * 0.58 * pulse;
 
             // Lagoon glow under Love Bridge (17, -7)
             float lagoonDist = length(vWorldPos.xz - vec2(17.0, -7.0));
