@@ -10,7 +10,7 @@ interface MiniMapProps {
 }
 
 export function MiniMap({ myPos, partner, miniGame, onTeleport }: MiniMapProps) {
-  const size = 152;
+  const size = typeof window !== 'undefined' && window.innerWidth <= 720 ? 108 : 138;
   const range = 33;
   const toXY = (x: number, z: number) => ({
     px: ((x + range) / (range * 2)) * size,
@@ -25,17 +25,17 @@ export function MiniMap({ myPos, partner, miniGame, onTeleport }: MiniMapProps) 
       className="glass"
       style={{
         position: 'fixed',
-        top: 66,
-        right: 14,
+        top: 'calc(54px + var(--safe-top))',
+        left: 'calc(12px + var(--safe-left))',
         width: size,
         height: size,
         borderRadius: '50%',
         overflow: 'hidden',
         zIndex: 32,
-        background: 'radial-gradient(circle, rgba(32,20,76,0.92) 0%, rgba(12,18,52,0.92) 68%, rgba(14,72,110,0.88) 100%)',
-        border: '2px solid rgba(255,209,102,0.42)',
+        background: 'radial-gradient(circle, rgba(32,20,76,0.88) 0%, rgba(12,18,52,0.88) 68%, rgba(14,72,110,0.84) 100%)',
+        border: '1.5px solid rgba(255,209,102,0.42)',
       }}
-      title="Tap any glowing icon to teleport"
+      title="Tap any icon to teleport"
     >
       {/* Subtle island shoreline circle */}
       <div
@@ -186,12 +186,12 @@ export function MobileJoystick({
         }}
         style={{
           position: 'fixed',
-          left: 18,
-          bottom: 92,
+          left: 'calc(18px + var(--safe-left))',
+          bottom: 'calc(24px + var(--safe-bottom))',
           width: 96,
           height: 96,
           borderRadius: '50%',
-          background: 'rgba(18, 12, 46, 0.5)',
+          background: 'rgba(18, 12, 46, 0.45)',
           border: '1.5px solid rgba(255, 255, 255, 0.25)',
           backdropFilter: 'blur(8px)',
           touchAction: 'none',
@@ -223,12 +223,12 @@ export function MobileJoystick({
         className="glass"
         style={{
           position: 'fixed',
-          right: 22,
-          bottom: 102,
-          width: 56,
-          height: 56,
+          right: 'calc(18px + var(--safe-right))',
+          bottom: 'calc(26px + var(--safe-bottom))',
+          width: 54,
+          height: 54,
           borderRadius: '50%',
-          fontSize: 12,
+          fontSize: 11.5,
           fontWeight: 700,
           zIndex: 35,
         }}

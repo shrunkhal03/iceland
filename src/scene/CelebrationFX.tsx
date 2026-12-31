@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { soundEngine } from '../audio/soundEngine';
@@ -44,6 +44,7 @@ export function CelebrationFX({ active, intense = false }: CelebrationFXProps) {
     () => createGlowSpriteTexture('rgba(255,255,255,1)', 'rgba(255,120,180,0)'),
     []
   );
+  useEffect(() => () => sparkTex.dispose(), [sparkTex]);
 
   const initialPositions = useMemo(() => new Float32Array(MAX_SPARKS * 3), []);
   const initialColors = useMemo(() => new Float32Array(MAX_SPARKS * 3), []);

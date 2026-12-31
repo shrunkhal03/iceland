@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, type MutableRefObject } from 'react';
+import { memo, useEffect, useMemo, useRef, type MutableRefObject } from 'react';
+import { resolveQualityProfile } from '../utils/deviceQuality';
 import * as THREE from 'three';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import {
@@ -1040,21 +1041,20 @@ function SceneInner({
     (companionMode === 'follow' || companionMode === 'walk') &&
     Boolean(preferences.allowHoldHands);
 
-  const isLow = settings.quality === 'low';
-  const isMed = settings.quality === 'medium';
+  const quality = useMemo(() => resolveQualityProfile(settings.quality), [settings.quality]);
 
   return (
     <>
       <fog attach="fog" args={['#140d33', 55, 195]} />
 
       {/* Cinematic moonlight + purple/pink/gold illumination */}
-      <hemisphereLight args={['#a5b4fc', '#2e1042', 1.15]} />
+      <hemisphereLight args={['#a5b4fc', '#2e1042', 1.2]} />
       <directionalLight
         position={[-18, 36, -42]}
         intensity={2.2}
         color="#e9d5ff"
-        castShadow={!isLow}
-        shadow-mapSize={isLow ? [512, 512] : isMed ? [1024, 1024] : [2048, 2048]}
+        castShadow={quality.shadows}
+        shadow-mapSize={[quality.shadowMapSize, quality.shadowMapSize]}
         shadow-camera-left={-34}
         shadow-camera-right={34}
         shadow-camera-top={34}
@@ -1062,11 +1062,11 @@ function SceneInner({
         shadow-bias={-0.0005}
       />
       <directionalLight position={[22, 16, 26]} intensity={0.85} color="#ffb3d1" />
-      <ambientLight intensity={0.32} color="#6366f1" />
+      <ambientLight intensity={quality.shadows ? 0.32 : 0.42} color="#6366f1" />
 
-      <SkyAndAtmosphere starCount={isLow ? 1200 : isMed ? 2200 : 3400} particleCount={isLow ? 110 : 260} />
-      <OceanWater />
-      <IslandTerrain />
+      <SkyAndAtmosphere starCount={quality.starCount} particleCount={quality.fireflyCount} />
+      <OceanWater segments={quality.oceanSegs} />
+      <IslandTerrain segments={quality.terrainSegs} enableSecondaryLights={quality.enableSecondaryLights} />
 
       {/* All 10 Romantic Island Locations */}
       <NewYearStage
@@ -1225,22 +1225,18 @@ function SceneInner({
   );
 }
 
-export function IslandCanvas(props: IslandSceneProps) {
-  const dpr = useMemo<[number, number]>(() => {
-    if (props.settings.quality === 'low') return [1, 1];
-    if (props.settings.quality === 'medium') return [1, 1.5];
-    return [1, 2];
-  }, [props.settings.quality]);
+export const IslandCanvas = memo(function IslandCanvas(props: IslandSceneProps) {
+  const quality = useMemo(() => resolveQualityProfile(props.settings.quality), [props.settings.quality]);
 
   return (
     <Canvas
-      shadows={props.settings.quality !== 'low'}
-      dpr={dpr}
+      shadows={quality.shadows}
+      dpr={quality.dpr}
       camera={{ fov: 50, near: 0.1, far: 360, position: [0, 12, 32] }}
       gl={{
-        antialias: true,
+        antialias: quality.tier !== 'low',
         preserveDrawingBuffer: true, // required for Photo Booth screenshot capture!
-        powerPreference: 'high-performance',
+        powerPreference: quality.isMobile ? 'default' : 'high-performance',
         toneMapping: THREE.ACESFilmicToneMapping,
         toneMappingExposure: 1.12,
       }}
@@ -1249,4 +1245,4 @@ export function IslandCanvas(props: IslandSceneProps) {
       <SceneInner {...props} />
     </Canvas>
   );
-}
+});

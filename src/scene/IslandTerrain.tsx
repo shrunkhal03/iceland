@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { getTerrainHeight, LOCATIONS } from '../world/locations';
@@ -70,10 +70,19 @@ function PalmTree({ position, scale = 1, rot = 0, tint = '#ff7aa8' }: { position
   );
 }
 
-export function IslandTerrain() {
-  // Sculpted island terrain geometry with lush vertex colors
+export function IslandTerrain({
+  segments = 64,
+  enableSecondaryLights = false,
+}: {
+  segments?: number;
+  enableSecondaryLights?: boolean;
+}) {
+  const stonesMeshRef = useRef<THREE.InstancedMesh>(null);
+  const rocksMeshRef = useRef<THREE.InstancedMesh>(null);
+
+  // Sculpted island terrain geometry with lush vertex colors (adaptive segment count for mobile!)
   const terrainGeo = useMemo(() => {
-    const geo = new THREE.PlaneGeometry(80, 80, 96, 96);
+    const geo = new THREE.PlaneGeometry(80, 80, segments, segments);
     geo.rotateX(-Math.PI / 2);
     const pos = geo.attributes.position as THREE.BufferAttribute;
     const colors = new Float32Array(pos.count * 3);
@@ -113,7 +122,9 @@ export function IslandTerrain() {
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     geo.computeVertexNormals();
     return geo;
-  }, []);
+  }, [segments]);
+
+  useEffect(() => () => terrainGeo.dispose(), [terrainGeo]);
 
   // Palm trees carefully positioned around perimeter without blocking main camera views or paths
   const palms = useMemo(
@@ -200,25 +211,47 @@ export function IslandTerrain() {
     ];
   }, []);
 
+  // Populate instancedMeshes once (cuts ~80 draw calls down to 2 draw calls!)
+  useEffect(() => {
+    const dummy = new THREE.Object3D();
+    const color = new THREE.Color();
+    if (stonesMeshRef.current) {
+      steppingStones.forEach((s, i) => {
+        dummy.position.set(s.x, s.y, s.z);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(s.r, 1, s.r);
+        dummy.updateMatrix();
+        stonesMeshRef.current!.setMatrixAt(i, dummy.matrix);
+        color.set(i % 3 === 0 ? s.color : '#44366e');
+        stonesMeshRef.current!.setColorAt(i, color);
+      });
+      stonesMeshRef.current.instanceMatrix.needsUpdate = true;
+      if (stonesMeshRef.current.instanceColor) stonesMeshRef.current.instanceColor.needsUpdate = true;
+    }
+    if (rocksMeshRef.current) {
+      rocks.forEach((r, i) => {
+        dummy.position.set(r.x, r.y, r.z);
+        dummy.rotation.set(0.1, r.ry, 0.08);
+        dummy.scale.set(r.s * 1.25, r.s * 0.72, r.s);
+        dummy.updateMatrix();
+        rocksMeshRef.current!.setMatrixAt(i, dummy.matrix);
+      });
+      rocksMeshRef.current.instanceMatrix.needsUpdate = true;
+    }
+  }, [steppingStones, rocks]);
+
   return (
     <group>
       {/* Main sculpted terrain */}
-      <mesh geometry={terrainGeo} receiveShadow castShadow>
+      <mesh geometry={terrainGeo} receiveShadow>
         <meshStandardMaterial vertexColors roughness={0.86} metalness={0.08} />
       </mesh>
 
-      {/* Glowing stepping stones */}
-      {steppingStones.map((s, i) => (
-        <mesh key={i} position={[s.x, s.y, s.z]} receiveShadow>
-          <cylinderGeometry args={[s.r, s.r * 1.12, 0.1, 8]} />
-          <meshStandardMaterial
-            color="#352a5c"
-            emissive={s.color}
-            emissiveIntensity={i % 3 === 0 ? 0.65 : 0.22}
-            roughness={0.55}
-          />
-        </mesh>
-      ))}
+      {/* Instanced glowing stepping stones (1 draw call!) */}
+      <instancedMesh ref={stonesMeshRef} args={[undefined, undefined, steppingStones.length]} receiveShadow>
+        <cylinderGeometry args={[1, 1.12, 0.1, 7]} />
+        <meshStandardMaterial roughness={0.5} emissive="#7c56b8" emissiveIntensity={0.28} />
+      </instancedMesh>
 
       {/* Glowing palm trees */}
       {palms.map(([x, z, scale, rot, tint], idx) => (
@@ -231,21 +264,19 @@ export function IslandTerrain() {
         />
       ))}
 
-      {/* Coastal rocks */}
-      {rocks.map((r, i) => (
-        <mesh key={i} position={[r.x, r.y, r.z]} rotation={[0.1, r.ry, 0.08]} scale={[r.s * 1.25, r.s * 0.72, r.s]} castShadow receiveShadow>
-          <dodecahedronGeometry args={[1, 0]} />
-          <meshStandardMaterial color="#312b4f" roughness={0.95} />
-        </mesh>
-      ))}
+      {/* Instanced coastal rocks (1 draw call!) */}
+      <instancedMesh ref={rocksMeshRef} args={[undefined, undefined, rocks.length]} castShadow receiveShadow>
+        <dodecahedronGeometry args={[1, 0]} />
+        <meshStandardMaterial color="#312b4f" roughness={0.95} />
+      </instancedMesh>
 
-      {/* Warm romantic pathway lanterns */}
+      {/* Warm romantic pathway lanterns (emissive always on; real pointLights only on high-end GPUs!) */}
       {lanterns.map(([x, z], i) => {
         const y = getTerrainHeight(x, z);
         return (
           <group key={i} position={[x, y, z]}>
-            <mesh position={[0, 0.65, 0]} castShadow>
-              <cylinderGeometry args={[0.06, 0.1, 1.3, 8]} />
+            <mesh position={[0, 0.65, 0]}>
+              <cylinderGeometry args={[0.06, 0.1, 1.3, 6]} />
               <meshStandardMaterial color="#2e254d" metalness={0.4} roughness={0.6} />
             </mesh>
             <mesh position={[0, 1.4, 0]}>
@@ -256,13 +287,15 @@ export function IslandTerrain() {
                 emissiveIntensity={2.0}
               />
             </mesh>
-            <pointLight
-              position={[0, 1.5, 0]}
-              color={i % 2 === 0 ? '#ffd166' : '#ff7aa8'}
-              intensity={2.8}
-              distance={8}
-              decay={2}
-            />
+            {enableSecondaryLights && i % 2 === 0 && (
+              <pointLight
+                position={[0, 1.5, 0]}
+                color={i % 2 === 0 ? '#ffd166' : '#ff7aa8'}
+                intensity={2.8}
+                distance={8}
+                decay={2}
+              />
+            )}
           </group>
         );
       })}

@@ -167,10 +167,10 @@
           "bodyType": "masculine"
         },
         "pos": {
-          "x": -0.875,
+          "x": 1.1,
           "y": 0.55,
           "z": 24.5,
-          "ry": 1.571,
+          "ry": 3.142,
           "vx": 0,
           "vz": 0,
           "anim": "idle"
@@ -193,10 +193,10 @@
           "bodyType": "feminine"
         },
         "pos": {
-          "x": 0.25,
+          "x": 0.26,
           "y": 0.55,
           "z": 24.5,
-          "ry": 4.71,
+          "ry": 3.14,
           "anim": "idle"
         }
       }
@@ -223,6 +223,24 @@
         "name": "Midnight Island",
         "text": "Alex created Midnight Island for Alex ❤️ Sarah",
         "timestamp": 1798726607641,
+        "kind": "system",
+        "reactions": {}
+      },
+      {
+        "id": "b21ecbe0-b757-4fd7-8754-d58044b19cca",
+        "seat": "system",
+        "name": "Midnight Island",
+        "text": "Alex went offline — their AI companion will stay right beside you ❤️",
+        "timestamp": 1798727731288,
+        "kind": "system",
+        "reactions": {}
+      },
+      {
+        "id": "bb663a84-00ba-4c42-afa0-e4836805cc30",
+        "seat": "system",
+        "name": "Midnight Island",
+        "text": "Alex went offline — their AI companion will stay right beside you ❤️",
+        "timestamp": 1798727991207,
         "kind": "system",
         "reactions": {}
       }
@@ -482,10 +500,10 @@
           "bodyType": "masculine"
         },
         "pos": {
-          "x": -1.1,
-          "y": 0.897,
-          "z": 10.297,
-          "ry": 3.142,
+          "x": -1.3,
+          "y": 0.88,
+          "z": 9.107,
+          "ry": -1.571,
           "vx": 0,
           "vz": 0,
           "anim": "idle"
@@ -508,11 +526,11 @@
           "bodyType": "feminine"
         },
         "pos": {
-          "x": -1.94,
+          "x": -1.3,
           "y": 0.89,
-          "z": 10.72,
-          "ry": 3.14,
-          "anim": "walk"
+          "z": 9.95,
+          "ry": -1.57,
+          "anim": "idle"
         }
       }
     ],
@@ -538,6 +556,15 @@
         "name": "Midnight Island",
         "text": "Alex created Midnight Island for Alex ❤️ Sarah",
         "timestamp": 1798727387206,
+        "kind": "system",
+        "reactions": {}
+      },
+      {
+        "id": "e750e3a3-2507-4943-97fb-13a3c7218310",
+        "seat": "system",
+        "name": "Midnight Island",
+        "text": "Alex went offline — their AI companion will stay right beside you ❤️",
+        "timestamp": 1798727991107,
         "kind": "system",
         "reactions": {}
       }
@@ -581,6 +608,141 @@
       "playing": true,
       "positionSec": 0,
       "updatedAt": 1798727387204,
+      "lightsDimmed": false,
+      "rainAmbience": false,
+      "videos": [
+        {
+          "id": "starlight-reel",
+          "title": "Starlight Memories Reel",
+          "kind": "reel"
+        }
+      ]
+    },
+    "countdownTarget": 1798741800000
+  },
+  "LOVE2S2C": {
+    "id": "LOVE2S2C",
+    "createdAt": 1798734351632,
+    "boyfriendName": "Alex",
+    "girlfriendName": "Sarah",
+    "couplePhotoUrl": "",
+    "seats": [
+      {
+        "token": "eb8dd1a5-7888-4137-ad7e-9564a69867fe",
+        "role": "boyfriend",
+        "claimed": true,
+        "profile": {
+          "name": "Alex",
+          "hairStyle": "quiff",
+          "hairColor": "#24191e",
+          "outfitStyle": "jacket",
+          "outfitColor": "#2e256b",
+          "accentColor": "#ffd166",
+          "skinTone": "#f8d0b8",
+          "accessory": "none",
+          "eyeColor": "#4f46e5",
+          "bodyType": "masculine"
+        },
+        "pos": {
+          "x": -11.494,
+          "y": 0.856,
+          "z": -5.482,
+          "ry": -3.15,
+          "vx": 0.046315044932186945,
+          "vz": -5.399801377515004,
+          "anim": "walk"
+        }
+      },
+      {
+        "token": "d2c52c10-56b7-4e4c-89f2-1a53eade4b92",
+        "role": "girlfriend",
+        "claimed": false,
+        "profile": {
+          "name": "Sarah",
+          "hairStyle": "long",
+          "hairColor": "#4b2c26",
+          "outfitStyle": "dress",
+          "outfitColor": "#ff6fa5",
+          "accentColor": "#ffd166",
+          "skinTone": "#ffe5d9",
+          "accessory": "flowercrown",
+          "eyeColor": "#7c3aed",
+          "bodyType": "feminine"
+        },
+        "pos": {
+          "x": -12.33,
+          "y": 0.83,
+          "z": -4.25,
+          "ry": -3.12,
+          "anim": "walk"
+        }
+      }
+    ],
+    "companionMode": "follow",
+    "preferences": {
+      "allowHug": true,
+      "allowKiss": true,
+      "allowDance": true,
+      "allowSleep": true,
+      "allowHoldHands": true,
+      "allowCuddle": true,
+      "allowSit": true,
+      "aiAutoGreet": true,
+      "aiAutoAffection": true
+    },
+    "memories": [],
+    "loveNotes": [],
+    "lastLocation": "ferris",
+    "chat": [
+      {
+        "id": "d044984c-5fd9-442b-872f-7b94859b6157",
+        "seat": "system",
+        "name": "Midnight Island",
+        "text": "Alex created Midnight Island for Alex ❤️ Sarah",
+        "timestamp": 1798734351641,
+        "kind": "system",
+        "reactions": {}
+      }
+    ],
+    "music": {
+      "trackId": "moonlit-celesta",
+      "title": "Moonlit Celesta",
+      "kind": "synth",
+      "playing": true,
+      "positionSec": 0,
+      "updatedAt": 1798734351634,
+      "playlist": [
+        {
+          "id": "moonlit-celesta",
+          "title": "Moonlit Celesta",
+          "artist": "Midnight Island",
+          "kind": "synth",
+          "durationSec": 0
+        },
+        {
+          "id": "starlight-waltz",
+          "title": "Starlight Waltz",
+          "artist": "Midnight Island",
+          "kind": "synth",
+          "durationSec": 0
+        },
+        {
+          "id": "midnight-dance",
+          "title": "Midnight Dance",
+          "artist": "Midnight Island",
+          "kind": "synth",
+          "durationSec": 0
+        }
+      ]
+    },
+    "cinema": {
+      "environment": "outdoor",
+      "videoId": "starlight-reel",
+      "title": "Starlight Memories Reel",
+      "kind": "reel",
+      "playing": true,
+      "positionSec": 0,
+      "updatedAt": 1798734351634,
       "lightsDimmed": false,
       "rainAmbience": false,
       "videos": [

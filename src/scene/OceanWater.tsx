@@ -1,8 +1,8 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 
-export function OceanWater() {
+export function OceanWater({ segments = 64 }: { segments?: number }) {
   const meshRef = useRef<THREE.Mesh>(null);
 
   const material = useMemo(
@@ -91,13 +91,15 @@ export function OceanWater() {
     []
   );
 
+  useEffect(() => () => material.dispose(), [material]);
+
   useFrame((state) => {
     material.uniforms.uTime.value = state.clock.elapsedTime;
   });
 
   return (
-    <mesh ref={meshRef} rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.1, 0]} material={material} receiveShadow>
-      <planeGeometry args={[420, 420, 110, 110]} />
+    <mesh ref={meshRef} rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.1, 0]} material={material}>
+      <planeGeometry args={[420, 420, segments, segments]} />
     </mesh>
   );
 }

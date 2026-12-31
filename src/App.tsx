@@ -1,23 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Camera,
   Check,
-  Compass,
   Copy,
   Download,
-  Film,
-  Footprints,
-  Gamepad2,
   Heart,
-  Image as ImageIcon,
   Link2,
-  Mail,
-  MapPin,
-  MessageCircle,
-  Music,
   Palette,
-  Settings as SettingsIcon,
-  Sparkles,
   Users,
   Wifi,
   WifiOff,
@@ -59,16 +48,19 @@ import {
 } from './types';
 import { LOCATIONS } from './world/locations';
 import { IslandCanvas, type SceneHandle } from './scene/IslandScene';
-import { AvatarCustomizer } from './components/AvatarCustomizer';
-import { ChatPanel } from './components/ChatPanel';
-import { MiniGamesPanel } from './components/MiniGamesPanel';
 import { MiniMap, MobileJoystick } from './components/MiniMapAndControls';
-import { MusicPlayerPanel } from './components/MusicPlayerPanel';
-import { MemoriesModal } from './components/MemoriesModal';
-import { LoveNotesModal } from './components/LoveNotesModal';
-import { PreferencesPanel } from './components/PreferencesPanel';
-import { CinemaPanel } from './components/CinemaPanel';
-import { PhotoMomentPanel } from './components/PhotoMomentPanel';
+import { ActionToolbar } from './components/ActionToolbar';
+
+// Lazy-load non-essential panels & modals for super fast mobile startup!
+const AvatarCustomizer = lazy(() => import('./components/AvatarCustomizer').then((m) => ({ default: m.AvatarCustomizer })));
+const ChatPanel = lazy(() => import('./components/ChatPanel').then((m) => ({ default: m.ChatPanel })));
+const MiniGamesPanel = lazy(() => import('./components/MiniGamesPanel').then((m) => ({ default: m.MiniGamesPanel })));
+const MusicPlayerPanel = lazy(() => import('./components/MusicPlayerPanel').then((m) => ({ default: m.MusicPlayerPanel })));
+const MemoriesModal = lazy(() => import('./components/MemoriesModal').then((m) => ({ default: m.MemoriesModal })));
+const LoveNotesModal = lazy(() => import('./components/LoveNotesModal').then((m) => ({ default: m.LoveNotesModal })));
+const PreferencesPanel = lazy(() => import('./components/PreferencesPanel').then((m) => ({ default: m.PreferencesPanel })));
+const CinemaPanel = lazy(() => import('./components/CinemaPanel').then((m) => ({ default: m.CinemaPanel })));
+const PhotoMomentPanel = lazy(() => import('./components/PhotoMomentPanel').then((m) => ({ default: m.PhotoMomentPanel })));
 import {
   buildInviteUrl,
   clearRoomSession,
@@ -717,9 +709,20 @@ export default function App() {
     }
   };
 
+  const lastMiniMapUpdateRef = useRef(0);
+  const lastMiniMapPosRef = useRef({ x: 0, z: 0 });
   const handleMoveEmit = useCallback((t: PlayerTransform) => {
-    setMyMiniMapPos(t);
     getSocket().emit('move', t);
+    const now = performance.now();
+    // Throttle React minimap state updates to 4Hz & >0.25m move (cuts ~75% of mobile re-renders!)
+    if (
+      now - lastMiniMapUpdateRef.current > 250 &&
+      Math.hypot(t.x - lastMiniMapPosRef.current.x, t.z - lastMiniMapPosRef.current.z) > 0.25
+    ) {
+      lastMiniMapUpdateRef.current = now;
+      lastMiniMapPosRef.current = { x: t.x, z: t.z };
+      setMyMiniMapPos(t);
+    }
   }, []);
 
   const handleCompanionMoveEmit = useCallback((t: PlayerTransform) => {
@@ -727,8 +730,13 @@ export default function App() {
   }, []);
 
   const handleHoldHandsMove = useCallback((anchor: CoupleActionAnchor) => {
-    setMyMiniMapPos({ x: anchor.x, y: anchor.y, z: anchor.z, ry: anchor.ry, anim: anchor.anim || 'idle' });
     getSocket().emit('holdHandsMove', anchor);
+    const now = performance.now();
+    if (now - lastMiniMapUpdateRef.current > 250) {
+      lastMiniMapUpdateRef.current = now;
+      lastMiniMapPosRef.current = { x: anchor.x, z: anchor.z };
+      setMyMiniMapPos({ x: anchor.x, y: anchor.y, z: anchor.z, ry: anchor.ry, anim: anchor.anim || 'idle' });
+    }
   }, []);
 
   // Trigger couple interaction: IMMEDIATE with AI companion when offline, CONSENT REQUEST when online!
@@ -1171,13 +1179,13 @@ export default function App() {
       {/* ============== IN-GAME HUD ============== */}
       {mode === 'play' && (
         <>
-          {/* Top bar */}
+          {/* Clean Minimal Top Status Bar (respects safe-area insets) */}
           <div
             style={{
               position: 'fixed',
-              top: 10,
-              left: 12,
-              right: 12,
+              top: 'calc(10px + var(--safe-top))',
+              left: 'calc(12px + var(--safe-left))',
+              right: 'calc(12px + var(--safe-right))',
               zIndex: 35,
               display: 'flex',
               alignItems: 'center',
@@ -1186,7 +1194,7 @@ export default function App() {
               pointerEvents: 'none',
             }}
           >
-            <div className="glass" style={{ pointerEvents: 'auto', borderRadius: 999, padding: '5px 12px', display: 'flex', alignItems: 'center', gap: 8, fontSize: 12 }}>
+            <div className="glass" style={{ pointerEvents: 'auto', borderRadius: 999, padding: '5px 12px', display: 'flex', alignItems: 'center', gap: 7, fontSize: 12 }}>
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontWeight: 700 }}>
                 <span style={{ width: 8, height: 8, borderRadius: '50%', background: connected ? '#34d399' : '#f87171' }} />
                 {profile.name}
@@ -1208,91 +1216,39 @@ export default function App() {
               <span className="gold-glow" style={{ color: '#ffd166', fontWeight: 800 }}>🎆 {countdownText}</span>
             </div>
 
-            <div style={{ pointerEvents: 'auto', display: 'flex', alignItems: 'center', gap: 5 }}>
-              <button className="icon-chip glass" onClick={handleCopyInvite} title="Copy permanent island link">
-                {copied ? <Check size={14} color="#34d399" /> : <Copy size={14} />}
-                <span className="desktop-only">{copied ? 'Copied!' : roomId}</span>
-              </button>
-              <button className="icon-chip glass" onClick={() => { setInitialMemoryId(null); setMemoriesOpen(true); }} title="Our Memories Garden">
-                <ImageIcon size={14} />
-              </button>
-              <button className="icon-chip glass" onClick={() => setLoveNotesOpen(true)} title="Love Notes Board" style={{ position: 'relative' }}>
-                <Mail size={14} />
-                {unreadNotesCount > 0 && (
-                  <span style={{ position: 'absolute', top: -4, right: -4, width: 15, height: 15, borderRadius: '50%', background: '#ff4d6d', color: '#fff', fontSize: 9.5, fontWeight: 700, lineHeight: '15px', textAlign: 'center' }}>
-                    {unreadNotesCount}
-                  </span>
-                )}
-              </button>
-              <button className={`icon-chip glass ${cinemaOpen ? 'active' : ''}`} onClick={handleOpenCinema} title="Private Cinema Movie Night">
-                <Film size={14} />
-              </button>
-              <button className={`icon-chip glass ${photoMomentOpen ? 'active' : ''}`} onClick={handleOpenPhotoBooth} title="Couple Photo Moment">
-                <Camera size={14} />
-              </button>
-              <button className={`icon-chip glass ${musicOpen ? 'active' : ''}`} onClick={() => { soundEngine.unlock(); setMusicOpen((v) => !v); }} title="Shared Music Player">
-                <Music size={14} />
-              </button>
-              <button className="icon-chip glass" onClick={() => setPrefsOpen(true)} title="Companion Mode & Preferences">
-                <Compass size={14} />
-              </button>
-              <button className="icon-chip glass" onClick={() => setCustomizingTarget('me')} title="Customize Avatar">
-                <Palette size={14} />
-              </button>
-              <button className="icon-chip glass" onClick={() => setSettingsOpen(true)} title="Settings">
-                <SettingsIcon size={14} />
-              </button>
-            </div>
+            <button className="icon-chip glass" style={{ pointerEvents: 'auto' }} onClick={handleCopyInvite} title="Copy permanent island link">
+              {copied ? <Check size={14} color="#34d399" /> : <Copy size={14} />}
+              <span>{copied ? 'Copied' : roomId}</span>
+            </button>
           </div>
 
-          {/* Location context quick pill */}
-          {contextCfg && !activeAction && !interactionsOpen && (
-            <div
-              className="glass animate-in"
-              style={{
-                position: 'fixed',
-                top: 58,
-                left: 14,
-                borderRadius: 18,
-                padding: '6px 10px',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 6,
-                zIndex: 32,
-                maxWidth: 'calc(100vw - 190px)',
-                overflowX: 'auto',
-              }}
-            >
-              <span style={{ fontSize: 11.5, fontWeight: 700, whiteSpace: 'nowrap' }}>
-                {currentLoc.icon} {currentLoc.name}:
-              </span>
-              {contextCfg.actions.map((act) => (
-                <button key={act} className="icon-chip" style={{ fontSize: 11, padding: '4px 8px' }} onClick={() => triggerCoupleAction(act)}>
-                  {COUPLE_ACTION_META[act].emoji} {COUPLE_ACTION_META[act].label}
-                </button>
-              ))}
-              {contextCfg.special === 'memories' && (
-                <button className="icon-chip active" style={{ fontSize: 11, padding: '4px 8px' }} onClick={() => { setInitialMemoryId(null); setMemoriesOpen(true); }}>
-                  📸 Open Gallery
-                </button>
-              )}
-              {contextCfg.special === 'cinema' && (
-                <button className="icon-chip active" style={{ fontSize: 11, padding: '4px 8px' }} onClick={handleOpenCinema}>
-                  🎬 Sit & Watch
-                </button>
-              )}
-              {contextCfg.special === 'photo' && (
-                <button className="icon-chip active" style={{ fontSize: 11, padding: '4px 8px' }} onClick={handleOpenPhotoBooth}>
-                  📸 Booth
-                </button>
-              )}
-              {contextCfg.special === 'celebrate' && (
-                <button className="icon-chip active" style={{ fontSize: 11, padding: '4px 8px' }} onClick={() => triggerCelebrate('midnight')}>
-                  🎆 Fireworks
-                </button>
-              )}
-            </div>
-          )}
+          {/* Single Compact Floating Vertical RIGHT-SIDE Action Toolbar */}
+          <ActionToolbar
+            isMobile={isTouchDevice}
+            isHoldingHands={isHoldingHands}
+            isFollowing={amFollowing || (!partner?.online && (companionMode === 'follow' || companionMode === 'walk'))}
+            unreadChat={unreadChat}
+            unreadNotes={unreadNotesCount}
+            copied={copied}
+            onCoupleAction={triggerCoupleAction}
+            onSoloAction={triggerSoloAction}
+            onToggleFollow={toggleFollowPartner}
+            onReleaseHands={() => getSocket().emit('cancelAction')}
+            onCelebrate={() => triggerCelebrate('midnight')}
+            onOpenChat={() => setChatOpen((v) => { if (!v) setUnreadChat(0); return !v; })}
+            onOpenMemories={() => { setInitialMemoryId(null); setMemoriesOpen(true); }}
+            onOpenCinema={handleOpenCinema}
+            onOpenLoveNotes={() => setLoveNotesOpen(true)}
+            onOpenMusic={() => { soundEngine.unlock(); setMusicOpen((v) => !v); }}
+            onOpenPhotoMoment={handleOpenPhotoBooth}
+            onOpenGames={() => setGamesOpen(true)}
+            onOpenPlaces={() => setMapOpen(true)}
+            onOpenAvatar={() => setCustomizingTarget('me')}
+            onOpenPrefs={() => setPrefsOpen(true)}
+            onOpenSettings={() => setSettingsOpen(true)}
+            onToggleMiniMap={() => setShowMiniMap((v) => !v)}
+            onCopyInvite={handleCopyInvite}
+          />
 
           {/* Mini-map */}
           {showMiniMap && (
@@ -1317,65 +1273,33 @@ export default function App() {
             </div>
           )}
 
-          {/* Close-Range Contextual Interaction Bar (WORKS WITH BOTH REAL PARTNER & OFFLINE AI COMPANION!) */}
-          {nearPartner && !activeAction && !interactionsOpen && (
-            <div
-              className="glass-strong animate-in scroll-thin"
-              style={{
-                position: 'fixed',
-                bottom: 74,
-                left: '50%',
-                transform: 'translateX(-50%)',
-                borderRadius: 999,
-                padding: '6px 10px',
-                display: 'flex',
-                gap: 5,
-                zIndex: 37,
-                maxWidth: 'calc(100vw - 16px)',
-                overflowX: 'auto',
-                borderColor: 'rgba(255,111,165,0.55)',
-              }}
-            >
-              {PROXIMITY_ACTIONS.map((act) => (
-                <button
-                  key={act}
-                  className="icon-chip"
-                  style={{ fontSize: 11.5, padding: '5px 10px' }}
-                  onClick={() => triggerCoupleAction(act)}
-                >
-                  {COUPLE_ACTION_META[act].emoji} {COUPLE_ACTION_META[act].label}
-                </button>
-              ))}
-            </div>
-          )}
-
-          {/* Active Couple Action / Sleep / Hold Hands bar */}
+          {/* Active Couple Action / Sleep / Hold Hands pill (unobtrusive, bottom-center safe-area) */}
           {activeAction && (
             <div
               className="glass-strong animate-in"
               style={{
                 position: 'fixed',
-                bottom: 76,
+                bottom: 'calc(20px + var(--safe-bottom))',
                 left: '50%',
                 transform: 'translateX(-50%)',
                 borderRadius: 999,
-                padding: '8px 16px',
+                padding: '7px 14px',
                 display: 'flex',
                 alignItems: 'center',
-                gap: 10,
+                gap: 8,
                 zIndex: 39,
                 borderColor: 'rgba(255,209,102,0.65)',
               }}
             >
-              <span style={{ fontSize: 13.5, fontWeight: 700 }}>
+              <span style={{ fontSize: 12.5, fontWeight: 700, whiteSpace: 'nowrap' }}>
                 {isHoldingHands
-                  ? '🫶 Holding Hands — move to walk together!'
+                  ? '🫶 Holding Hands'
                   : isSleeping
-                  ? '🥰 Sleeping peacefully together...'
+                  ? '🥰 Sleeping Together'
                   : `${COUPLE_ACTION_META[activeAction.type].emoji} ${COUPLE_ACTION_META[activeAction.type].label}`}
               </span>
-              <button className="icon-chip" onClick={() => getSocket().emit('cancelAction')}>
-                <X size={12} /> {isHoldingHands ? 'Release Hands' : isSleeping ? 'Wake Up' : 'End'}
+              <button className="icon-chip" style={{ padding: '4px 10px', fontSize: 11.5 }} onClick={() => getSocket().emit('cancelAction')}>
+                <X size={11} /> {isHoldingHands ? 'Release' : isSleeping ? 'Wake' : 'End'}
               </button>
             </div>
           )}
@@ -1386,7 +1310,7 @@ export default function App() {
               className="glass-strong animate-in"
               style={{
                 position: 'fixed',
-                top: 96,
+                top: 'calc(76px + var(--safe-top))',
                 left: '50%',
                 transform: 'translateX(-50%)',
                 borderRadius: 22,
@@ -1397,10 +1321,10 @@ export default function App() {
                 display: 'flex',
                 flexDirection: 'column',
                 gap: 10,
-                minWidth: 270,
+                minWidth: 260,
               }}
             >
-              <div style={{ fontSize: 15, fontWeight: 700 }}>
+              <div style={{ fontSize: 14.5, fontWeight: 700 }}>
                 {incomingReq.fromName} asks: {COUPLE_ACTION_META[incomingReq.type].label} {COUPLE_ACTION_META[incomingReq.type].emoji}?
               </div>
               <div style={{ display: 'flex', gap: 10, justifyContent: 'center' }}>
@@ -1417,116 +1341,8 @@ export default function App() {
           {/* Mobile Touch Controls */}
           {isTouchDevice && <MobileJoystick joystickRef={joystickRef} onJump={() => { jumpRequestRef.current = true; }} />}
 
-          {/* Bottom Floating Action Bar */}
-          <div
-            className="glass-strong"
-            style={{
-              position: 'fixed',
-              bottom: 12,
-              left: '50%',
-              transform: 'translateX(-50%)',
-              borderRadius: 999,
-              padding: '7px 10px',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6,
-              zIndex: 38,
-              maxWidth: 'calc(100vw - 16px)',
-              overflowX: 'auto',
-            }}
-          >
-            <button
-              className={`icon-chip ${amFollowing || (!partner?.online && companionMode === 'follow') ? 'active' : ''}`}
-              onClick={toggleFollowPartner}
-              title="Toggle Follow / Walk Together"
-            >
-              <Footprints size={14} />
-              <span className="desktop-only">{partner?.online ? (amFollowing ? 'Stop' : 'Follow') : COMPANION_MODE_META[companionMode].label}</span>
-            </button>
-
-            <button className={`icon-chip ${interactionsOpen ? 'active' : ''}`} onClick={() => setInteractionsOpen((v) => !v)}>
-              <Heart size={14} />
-              <span className="desktop-only">Interact</span>
-            </button>
-
-            <button className="btn-gold pulse-glow" style={{ padding: '8px 14px', fontSize: 12.5, whiteSpace: 'nowrap' }} onClick={() => triggerCelebrate('midnight')}>
-              <Sparkles size={13} style={{ verticalAlign: 'middle', marginRight: 4 }} /> Celebrate ❤️
-            </button>
-
-            <button className={`icon-chip ${gamesOpen ? 'active' : ''}`} onClick={() => setGamesOpen(true)}>
-              <Gamepad2 size={14} />
-              <span className="desktop-only">Games</span>
-            </button>
-
-            <button
-              className={`icon-chip ${chatOpen ? 'active' : ''}`}
-              onClick={() => setChatOpen((v) => { if (!v) setUnreadChat(0); return !v; })}
-              style={{ position: 'relative' }}
-            >
-              <MessageCircle size={14} />
-              <span className="desktop-only">Chat</span>
-              {unreadChat > 0 && !chatOpen && (
-                <span style={{ position: 'absolute', top: -4, right: -4, background: '#ff4d6d', color: '#fff', borderRadius: '50%', width: 17, height: 17, fontSize: 10, fontWeight: 700, lineHeight: '17px', textAlign: 'center' }}>
-                  {unreadChat}
-                </span>
-              )}
-            </button>
-
-            <button className="icon-chip" onClick={() => setMapOpen(true)}>
-              <MapPin size={14} />
-              <span className="desktop-only">Places</span>
-            </button>
-          </div>
-
-          {/* Expanded Interaction Menu */}
-          {interactionsOpen && (
-            <div
-              className="glass-strong animate-in scroll-thin"
-              style={{
-                position: 'fixed',
-                bottom: 80,
-                left: '50%',
-                transform: 'translateX(-50%)',
-                width: 'min(490px, calc(100vw - 24px))',
-                maxHeight: '60vh',
-                overflowY: 'auto',
-                borderRadius: 24,
-                padding: 16,
-                zIndex: 42,
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                <div style={{ fontWeight: 700, fontSize: 15 }}>
-                  Couple Interactions 💕
-                </div>
-                <button className="icon-chip" onClick={() => setInteractionsOpen(false)}><X size={13} /></button>
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
-                {(Object.keys(COUPLE_ACTION_META) as CoupleActionType[]).map((key) => {
-                  const meta = COUPLE_ACTION_META[key];
-                  return (
-                    <button
-                      key={key}
-                      onClick={() => triggerCoupleAction(key)}
-                      className="glass"
-                      style={{ borderRadius: 14, padding: '10px 6px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, fontSize: 12, fontWeight: 600, borderColor: `${meta.color}55` }}
-                    >
-                      <span style={{ fontSize: 22 }}>{meta.emoji}</span>
-                      <span>{meta.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-              <div style={{ fontSize: 11.5, color: 'var(--text-muted)', margin: '12px 0 6px' }}>Quick Emotes</div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
-                {(Object.keys(SOLO_ACTION_META) as SoloActionType[]).map((key) => (
-                  <button key={key} className="icon-chip" style={{ padding: '9px 6px', borderRadius: 12 }} onClick={() => triggerSoloAction(key)}>
-                    {SOLO_ACTION_META[key].emoji} {SOLO_ACTION_META[key].label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
+          {/* Lazy-loaded Modals & Secondary Panels (non-blocking Suspense!) */}
+          <Suspense fallback={null}>
 
           {/* Modals */}
           {cinemaOpen && (
@@ -1642,6 +1458,7 @@ export default function App() {
               onClose={() => setPrefsOpen(false)}
             />
           )}
+          </Suspense>
 
           {mapOpen && (
             <div className="modal-backdrop" onClick={() => setMapOpen(false)}>
@@ -1703,13 +1520,15 @@ export default function App() {
         </div>
       )}
 
-      {/* Avatar Customizer (works for BF draft, GF draft, OR live avatar!) */}
+      {/* Avatar Customizer (lazy-loaded!) */}
       {customizingTarget && (
-        <AvatarCustomizer
-          profile={customizerProfile}
-          onChange={handleCustomizerChange}
-          onClose={() => setCustomizingTarget(null)}
-        />
+        <Suspense fallback={null}>
+          <AvatarCustomizer
+            profile={customizerProfile}
+            onChange={handleCustomizerChange}
+            onClose={() => setCustomizingTarget(null)}
+          />
+        </Suspense>
       )}
 
       {/* Settings */}

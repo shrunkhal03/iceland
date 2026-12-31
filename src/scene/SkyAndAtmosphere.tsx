@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { createGlowSpriteTexture, createMoonTexture } from './textures';
@@ -187,6 +187,16 @@ export function SkyAndAtmosphere({ starCount = 3200, particleCount = 260 }: Prop
     }
     return arr;
   }, []);
+
+  useEffect(() => () => {
+    moonTex.dispose();
+    moonGlowTex.dispose();
+    sparkleTex.dispose();
+    skyMaterial.dispose();
+    starGeo.dispose();
+    starMat.dispose();
+    fireflyGeo.dispose();
+  }, [moonTex, moonGlowTex, sparkleTex, skyMaterial, starGeo, starMat, fireflyGeo]);
 
   useFrame((state, delta) => {
     const t = state.clock.elapsedTime;
