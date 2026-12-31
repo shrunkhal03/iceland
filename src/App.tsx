@@ -5,10 +5,13 @@ import {
   Compass,
   Copy,
   Download,
+  Film,
   Footprints,
   Gamepad2,
   Heart,
+  Image as ImageIcon,
   Link2,
+  Mail,
   MapPin,
   MessageCircle,
   Music,
@@ -21,7 +24,9 @@ import {
   X,
 } from 'lucide-react';
 import {
+  COMPANION_MODE_META,
   COUPLE_ACTION_META,
+  DEFAULT_PREFERENCES,
   DEFAULT_PROFILE_HOST,
   DEFAULT_PROFILE_PARTNER,
   DEFAULT_SETTINGS,
@@ -30,13 +35,21 @@ import {
   type AvatarProfile,
   type CelebrationState,
   type ChatMessage,
+  type CinemaPose,
+  type CinemaState,
+  type CompanionMode,
   type CoupleActionAnchor,
   type CoupleActionType,
   type FollowLinkState,
   type GraphicsSettings,
+  type InteractionPreferences,
   type InteractionRequest,
+  type LoveNote,
+  type MemoryPhoto,
   type MiniGameState,
   type MiniGameType,
+  type PhotoMomentLighting,
+  type PhotoMomentPose,
   type PlayerRole,
   type PlayerState,
   type PlayerTransform,
@@ -51,6 +64,11 @@ import { ChatPanel } from './components/ChatPanel';
 import { MiniGamesPanel } from './components/MiniGamesPanel';
 import { MiniMap, MobileJoystick } from './components/MiniMapAndControls';
 import { MusicPlayerPanel } from './components/MusicPlayerPanel';
+import { MemoriesModal } from './components/MemoriesModal';
+import { LoveNotesModal } from './components/LoveNotesModal';
+import { PreferencesPanel } from './components/PreferencesPanel';
+import { CinemaPanel } from './components/CinemaPanel';
+import { PhotoMomentPanel } from './components/PhotoMomentPanel';
 import {
   buildInviteUrl,
   clearRoomSession,
@@ -58,11 +76,13 @@ import {
   fetchRoomInfo,
   getSocket,
   loadRoomSession,
+  resolveMediaUrl,
   saveRoomSession,
+  uploadCouplePhoto,
+  uploadMemoryPhoto,
 } from './network/socketClient';
 import { soundEngine } from './audio/soundEngine';
 
-const PROFILE_STORAGE_KEY = 'midnight_island_profile_v2';
 const SETTINGS_STORAGE_KEY = 'midnight_island_settings_v2';
 
 const DEFAULT_MUSIC: SharedMusicState = {
@@ -79,16 +99,41 @@ const DEFAULT_MUSIC: SharedMusicState = {
   ],
 };
 
-// Contextual destination quick actions
+// Close-range contextual bar requested by user
+const PROXIMITY_ACTIONS: CoupleActionType[] = [
+  'hug',
+  'kiss',
+  'dance',
+  'sleep',
+  'holdhands',
+  'cuddle',
+  'sit',
+];
+
+const DEFAULT_CINEMA: CinemaState = {
+  environment: 'outdoor',
+  videoId: 'starlight-reel',
+  title: 'Starlight Memories Reel',
+  kind: 'reel',
+  playing: true,
+  positionSec: 0,
+  updatedAt: Date.now(),
+  lightsDimmed: false,
+  rainAmbience: false,
+  videos: [{ id: 'starlight-reel', title: 'Starlight Memories Reel', kind: 'reel' }],
+};
+
 const LOCATION_CONTEXT_ACTIONS: Record<
   string,
-  { actions: CoupleActionType[]; special?: 'photo' | 'celebrate' }
+  { actions: CoupleActionType[]; special?: 'photo' | 'celebrate' | 'memories' | 'cinema' }
 > = {
   beach: { actions: ['holdhands', 'sit', 'kiss'] },
   dance: { actions: ['dance', 'spin', 'holdhands'] },
-  house: { actions: ['cuddle', 'sit', 'hug'] },
+  house: { actions: ['sleep', 'cuddle', 'hug'] },
   bonfire: { actions: ['sit', 'hug', 'cuddle'] },
   garden: { actions: ['holdhands', 'hug', 'kiss'] },
+  memories: { actions: ['holdhands', 'hug'], special: 'memories' },
+  cinema: { actions: ['cuddle', 'holdhands'], special: 'cinema' },
   bridge: { actions: ['holdhands', 'kiss', 'hug'] },
   ferris: { actions: ['holdhands', 'spin', 'cuddle'] },
   hill: { actions: ['cuddle', 'sit', 'fireworks'] },
@@ -104,22 +149,28 @@ interface FloatingHeart {
 }
 
 export default function App() {
+  // Support BOTH permanent /island/:roomId and /join/:roomId URLs!
   const initialInviteRoom = useMemo(() => {
-    const match = window.location.pathname.match(/\/join\/([a-zA-Z0-9_-]+)/i);
+    const match = window.location.pathname.match(/\/(?:island|join)\/([a-zA-Z0-9_-]+)/i);
     return match ? match[1].toUpperCase() : '';
   }, []);
 
   const [mode, setMode] = useState<'menu' | 'play'>('menu');
-  const [isSolo, setIsSolo] = useState(false);
   const [roomId, setRoomId] = useState(initialInviteRoom);
+  const [roomToken, setRoomToken] = useState('');
   const [mySeat, setMySeat] = useState<0 | 1>(initialInviteRoom ? 1 : 0);
   const [myRole, setMyRole] = useState<PlayerRole>(initialInviteRoom ? 'girlfriend' : 'boyfriend');
 
-  // Couple Creation Setup state
-  const [boyfriendName, setBoyfriendName] = useState('Alex');
-  const [girlfriendName, setGirlfriendName] = useState('Maya');
+  // Couple Creation Setup state (customizable BEFORE creating the permanent island!)
+  const [boyfriendDraft, setBoyfriendDraft] = useState<AvatarProfile>({ ...DEFAULT_PROFILE_HOST, name: 'Alex' });
+  const [girlfriendDraft, setGirlfriendDraft] = useState<AvatarProfile>({ ...DEFAULT_PROFILE_PARTNER, name: 'Sarah' });
+  const [setupPhotoFile, setSetupPhotoFile] = useState<File | null>(null);
+  const [setupPhotoPreview, setSetupPhotoPreview] = useState('');
+  const [couplePhotoUrl, setCouplePhotoUrl] = useState('');
+  const [customizingTarget, setCustomizingTarget] = useState<'me' | 'boyfriendDraft' | 'girlfriendDraft' | null>(null);
+  const setupPhotoInputRef = useRef<HTMLInputElement>(null);
 
-  // Invite link / Girlfriend join screen state
+  // Invite link / Permanent return state
   const [inviteInfo, setInviteInfo] = useState<RoomPublicInfo | null>(null);
   const [inviteLoading, setInviteLoading] = useState(Boolean(initialInviteRoom));
   const [joinModalOpen, setJoinModalOpen] = useState(false);
@@ -128,16 +179,7 @@ export default function App() {
   const [toast, setToast] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
-  const [profile, setProfile] = useState<AvatarProfile>(() => {
-    try {
-      const saved = localStorage.getItem(PROFILE_STORAGE_KEY);
-      if (saved) return JSON.parse(saved) as AvatarProfile;
-    } catch {
-      // ignore
-    }
-    return initialInviteRoom ? DEFAULT_PROFILE_PARTNER : DEFAULT_PROFILE_HOST;
-  });
-
+  const [profile, setProfile] = useState<AvatarProfile>(DEFAULT_PROFILE_HOST);
   const [settings, setSettings] = useState<GraphicsSettings>(() => {
     try {
       const saved = localStorage.getItem(SETTINGS_STORAGE_KEY);
@@ -148,6 +190,7 @@ export default function App() {
     return DEFAULT_SETTINGS;
   });
 
+  // Persistent world states
   const [connected, setConnected] = useState(false);
   const [latencyMs, setLatencyMs] = useState<number | null>(null);
   const [serverOffsetMs, setServerOffsetMs] = useState(0);
@@ -155,10 +198,24 @@ export default function App() {
     new Date('2027-01-01T00:00:00+05:30').getTime()
   );
   const [countdownText, setCountdownText] = useState('00:00:00');
-
   const [players, setPlayers] = useState<Array<PlayerState | null>>([null, null]);
   const [activeAction, setActiveAction] = useState<ActiveCoupleAction | null>(null);
   const [followLink, setFollowLink] = useState<FollowLinkState>({ mode: 'none' });
+  const [companionMode, setCompanionMode] = useState<CompanionMode>('follow');
+  const [preferences, setPreferences] = useState<InteractionPreferences>(DEFAULT_PREFERENCES);
+  const [memories, setMemories] = useState<MemoryPhoto[]>([]);
+  const [loveNotes, setLoveNotes] = useState<LoveNote[]>([]);
+  const [cinema, setCinema] = useState<CinemaState>(DEFAULT_CINEMA);
+  const [cinemaOpen, setCinemaOpen] = useState(false);
+  const [cinemaSeated, setCinemaSeated] = useState(false);
+  const [cinemaPose, setCinemaPose] = useState<CinemaPose>('cuddle');
+  const [cinemaVideoEl, setCinemaVideoEl] = useState<HTMLVideoElement | null>(null);
+  const [cinemaVideoErr, setCinemaVideoErr] = useState('');
+  const [photoMomentOpen, setPhotoMomentOpen] = useState(false);
+  const [photoMomentPose, setPhotoMomentPose] = useState<PhotoMomentPose>('hug');
+  const [photoMomentLighting, setPhotoMomentLighting] = useState<PhotoMomentLighting>('moonlight');
+  const [photoMomentZoom, setPhotoMomentZoom] = useState(4.4);
+  const [savingShotToMem, setSavingShotToMem] = useState(false);
   const [incomingReq, setIncomingReq] = useState<InteractionRequest | null>(null);
   const [celebration, setCelebration] = useState<CelebrationState>({
     active: false,
@@ -173,19 +230,22 @@ export default function App() {
   const [miniGame, setMiniGame] = useState<MiniGameState | null>(null);
 
   // Panels & modals
-  const [customizerOpen, setCustomizerOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [interactionsOpen, setInteractionsOpen] = useState(false);
   const [musicOpen, setMusicOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const [gamesOpen, setGamesOpen] = useState(false);
   const [mapOpen, setMapOpen] = useState(false);
+  const [memoriesOpen, setMemoriesOpen] = useState(false);
+  const [initialMemoryId, setInitialMemoryId] = useState<string | null>(null);
+  const [loveNotesOpen, setLoveNotesOpen] = useState(false);
+  const [prefsOpen, setPrefsOpen] = useState(false);
   const [showMiniMap, setShowMiniMap] = useState(true);
   const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string | null>(null);
-  const [cameraMode, setCameraMode] = useState<'follow' | 'photobooth' | 'celebration'>('follow');
+  const [cameraMode, setCameraMode] = useState<'follow' | 'photobooth' | 'celebration' | 'cinema' | 'photomoment'>('follow');
 
   const [currentLoc, setCurrentLoc] = useState({ id: 'dance', name: 'Romantic Dance Floor', icon: '💃' });
-  const [nearPartner, setNearPartner] = useState(false);
+  const [nearPartner, setNearPartner] = useState(true);
   const [hearts, setHearts] = useState<FloatingHeart[]>([]);
   const [myMiniMapPos, setMyMiniMapPos] = useState<PlayerTransform>({ x: 0, y: 0.9, z: 6.5, ry: Math.PI });
   const [isTouchDevice, setIsTouchDevice] = useState(false);
@@ -200,6 +260,13 @@ export default function App() {
 
   const partnerSeat: 0 | 1 = mySeat === 0 ? 1 : 0;
   const partner = players[partnerSeat];
+  const bfName = players[0]?.profile.name || boyfriendDraft.name;
+  const gfName = players[1]?.profile.name || girlfriendDraft.name;
+
+  const unreadNotesCount = useMemo(
+    () => loveNotes.filter((n) => n.authorSeat !== mySeat && !(n.readBy || []).includes(mySeat)).length,
+    [loveNotes, mySeat]
+  );
 
   const showToast = useCallback((text: string) => {
     setToast(text);
@@ -225,7 +292,7 @@ export default function App() {
     setIsTouchDevice('ontouchstart' in window || navigator.maxTouchPoints > 0);
   }, []);
 
-  // Load invite room details when girlfriend opens /join/ROOMID
+  // Load permanent island metadata if opened via /island/LOVE... or /join/LOVE...
   useEffect(() => {
     if (!initialInviteRoom) {
       setInviteLoading(false);
@@ -237,18 +304,15 @@ export default function App() {
       if (!active) return;
       if (info?.exists) {
         setInviteInfo(info);
-        setBoyfriendName(info.boyfriendName);
-        setGirlfriendName(info.girlfriendName);
-        // Check if this browser ALREADY belongs to this room (page refresh -> restore exact identity!)
+        if (info.couplePhotoUrl) setCouplePhotoUrl(info.couplePhotoUrl);
+        // Auto-reconnect seamlessly if this browser already owns a seat in this permanent island!
         const saved = loadRoomSession(initialInviteRoom);
         if (saved && !autoRejoinedRef.current) {
           autoRejoinedRef.current = true;
-          setMySeat(saved.seat);
-          setMyRole(saved.role);
           enterExistingRoom(initialInviteRoom, saved.token, saved.role, false);
         }
       } else {
-        setErrorMsg('This island link was not found or expired. Please ask your partner for the latest link.');
+        setErrorMsg('This permanent island link was not found. Ask your partner for the latest link.');
       }
       setInviteLoading(false);
     })();
@@ -258,19 +322,7 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialInviteRoom]);
 
-  // Persist local profile & sync changes live to server
-  useEffect(() => {
-    try {
-      localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profile));
-    } catch {
-      // ignore
-    }
-    if (mode === 'play' && !isSolo) {
-      getSocket().emit('updateProfile', profile);
-    }
-  }, [profile, mode, isSolo]);
-
-  // Independent per-player volume & mute settings
+  // Persist independent volume & graphics settings
   useEffect(() => {
     try {
       localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings));
@@ -284,6 +336,11 @@ export default function App() {
   useEffect(() => {
     soundEngine.syncMusicState(musicState, serverOffsetMs);
   }, [musicState, serverOffsetMs]);
+
+  // Sync procedural rain ambience for outdoor cinema
+  useEffect(() => {
+    soundEngine.setRainAmbience(Boolean(cinema.rainAmbience && cinema.environment === 'outdoor' && (cinemaSeated || currentLoc.id === 'cinema')));
+  }, [cinema.rainAmbience, cinema.environment, cinemaSeated, currentLoc.id]);
 
   // Countdown ticker
   useEffect(() => {
@@ -311,9 +368,7 @@ export default function App() {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
-      if (e.key.toLowerCase() === 'e') {
-        setInteractionsOpen((v) => !v);
-      }
+      if (e.key.toLowerCase() === 'e') setInteractionsOpen((v) => !v);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -330,7 +385,7 @@ export default function App() {
     return () => clearTimeout(t);
   }, [celebration, serverOffsetMs]);
 
-  // Socket.IO realtime listeners
+  // Wire Socket.IO realtime listeners
   useEffect(() => {
     const socket = getSocket();
 
@@ -343,7 +398,6 @@ export default function App() {
       });
     };
     const onDisconnect = () => setConnected(false);
-
     const onPlayers = (list: Array<PlayerState | null>) => setPlayers(list);
     const onMove = ({ seat, pos }: { seat: 0 | 1; pos: PlayerTransform }) => {
       setPlayers((prev) => {
@@ -355,12 +409,14 @@ export default function App() {
     const onHoldHandsAnchor = (anchor: CoupleActionAnchor) => {
       setActiveAction((prev) => (prev && prev.type === 'holdhands' ? { ...prev, anchor } : prev));
     };
-    const onFollowLink = (link: FollowLinkState) => {
-      setFollowLink(link);
-    };
-    const onMusicState = (m: SharedMusicState) => {
-      setMusicState(m);
-    };
+    const onFollowLink = (link: FollowLinkState) => setFollowLink(link);
+    const onCompanionMode = (cm: CompanionMode) => setCompanionMode(cm);
+    const onPreferences = (pr: InteractionPreferences) => setPreferences(pr);
+    const onMemories = (list: MemoryPhoto[]) => setMemories(list);
+    const onLoveNotes = (list: LoveNote[]) => setLoveNotes(list);
+    const onCouplePhoto = ({ url }: { url: string }) => setCouplePhotoUrl(url);
+    const onCinemaState = (cs: CinemaState) => setCinema(cs);
+    const onMusicState = (m: SharedMusicState) => setMusicState(m);
     const onSoloAction = ({ seat, type, until, fromName }: { seat: 0 | 1; type: SoloActionType; until: number; fromName: string }) => {
       setPlayers((prev) => {
         const next = [...prev];
@@ -377,18 +433,24 @@ export default function App() {
       setIncomingReq(req);
       soundEngine.playHeartChime();
     };
-    const onDeclined = ({ byName }: { byName: string }) => {
-      showToast(`${byName} said maybe in a moment 💕`);
+    const onDeclined = ({ byName, reason }: { byName: string; reason?: string }) => {
+      showToast(
+        reason === 'preference'
+          ? `${byName} has disabled this interaction in preferences 💕`
+          : `${byName} said maybe in a moment 💕`
+      );
     };
     const onAction = (act: ActiveCoupleAction) => {
       setIncomingReq(null);
       setActiveAction(act);
       setInteractionsOpen(false);
-      spawnFloatingHearts(10, COUPLE_ACTION_META[act.type].emoji);
+      spawnFloatingHearts(12, COUPLE_ACTION_META[act.type].emoji);
       soundEngine.playHeartChime();
       showToast(
         act.type === 'holdhands'
           ? 'Holding hands! Move together to walk side-by-side 🫶'
+          : act.type === 'sleep'
+          ? 'Sweet dreams together in Our House 🥰'
           : `${COUPLE_ACTION_META[act.type].label} ${COUPLE_ACTION_META[act.type].emoji} together!`
       );
     };
@@ -437,6 +499,12 @@ export default function App() {
     socket.on('move', onMove);
     socket.on('holdHandsAnchor', onHoldHandsAnchor);
     socket.on('followLink', onFollowLink);
+    socket.on('companionMode', onCompanionMode);
+    socket.on('preferences', onPreferences);
+    socket.on('memories', onMemories);
+    socket.on('loveNotes', onLoveNotes);
+    socket.on('couplePhoto', onCouplePhoto);
+    socket.on('cinemaState', onCinemaState);
     socket.on('musicState', onMusicState);
     socket.on('soloAction', onSoloAction);
     socket.on('ask', onAsk);
@@ -471,6 +539,12 @@ export default function App() {
       socket.off('move', onMove);
       socket.off('holdHandsAnchor', onHoldHandsAnchor);
       socket.off('followLink', onFollowLink);
+      socket.off('companionMode', onCompanionMode);
+      socket.off('preferences', onPreferences);
+      socket.off('memories', onMemories);
+      socket.off('loveNotes', onLoveNotes);
+      socket.off('couplePhoto', onCouplePhoto);
+      socket.off('cinemaState', onCinemaState);
       socket.off('musicState', onMusicState);
       socket.off('soloAction', onSoloAction);
       socket.off('ask', onAsk);
@@ -488,24 +562,34 @@ export default function App() {
   }, [showToast, spawnFloatingHearts]);
 
   const applyEnterResponse = useCallback(
-    (res: {
-      error?: string;
-      room?: string;
-      seat?: 0 | 1;
-      role?: PlayerRole;
-      token?: string;
-      boyfriendName?: string;
-      girlfriendName?: string;
-      serverNow?: number;
-      countdownTarget?: number;
-      players?: Array<PlayerState | null>;
-      chat?: ChatMessage[];
-      miniGame?: MiniGameState | null;
-      celebration?: CelebrationState;
-      activeAction?: ActiveCoupleAction | null;
-      followLink?: FollowLinkState;
-      music?: SharedMusicState;
-    }, cleanedRoom?: string) => {
+    async (
+      res: {
+        error?: string;
+        room?: string;
+        seat?: 0 | 1;
+        role?: PlayerRole;
+        token?: string;
+        boyfriendName?: string;
+        girlfriendName?: string;
+        couplePhotoUrl?: string;
+        serverNow?: number;
+        countdownTarget?: number;
+        players?: Array<PlayerState | null>;
+        chat?: ChatMessage[];
+        miniGame?: MiniGameState | null;
+        celebration?: CelebrationState;
+        activeAction?: ActiveCoupleAction | null;
+        followLink?: FollowLinkState;
+        companionMode?: CompanionMode;
+        preferences?: InteractionPreferences;
+        memories?: MemoryPhoto[];
+        loveNotes?: LoveNote[];
+        cinema?: CinemaState;
+        music?: SharedMusicState;
+      },
+      cleanedRoom?: string,
+      pendingCouplePhoto?: File | null
+    ) => {
       if (res?.error) {
         setErrorMsg(res.error);
         if (cleanedRoom) clearRoomSession(cleanedRoom);
@@ -518,63 +602,78 @@ export default function App() {
       const role: PlayerRole = res.role || (res.seat === 0 ? 'boyfriend' : 'girlfriend');
       saveRoomSession({ room: res.room, token: res.token, seat: res.seat, role });
       setRoomId(res.room);
+      setRoomToken(res.token);
       setMySeat(res.seat);
       setMyRole(role);
-      setIsSolo(false);
-      if (res.boyfriendName) setBoyfriendName(res.boyfriendName);
-      if (res.girlfriendName) setGirlfriendName(res.girlfriendName);
+      if (res.couplePhotoUrl) setCouplePhotoUrl(res.couplePhotoUrl);
       if (res.serverNow) setServerOffsetMs(res.serverNow - Date.now());
       if (res.countdownTarget) setCountdownTarget(res.countdownTarget);
       if (res.players) {
         setPlayers(res.players);
         const meFromServer = res.players[res.seat];
-        if (meFromServer?.profile) {
-          setProfile(meFromServer.profile);
-        }
+        if (meFromServer?.profile) setProfile(meFromServer.profile);
       }
       if (res.chat) setChat(res.chat);
       setMiniGame(res.miniGame || null);
       if (res.celebration) setCelebration(res.celebration);
       setActiveAction(res.activeAction || null);
       if (res.followLink) setFollowLink(res.followLink);
+      if (res.companionMode) setCompanionMode(res.companionMode);
+      if (res.preferences) setPreferences(res.preferences);
+      if (res.memories) setMemories(res.memories);
+      if (res.loveNotes) setLoveNotes(res.loveNotes);
+      if (res.cinema) setCinema(res.cinema);
       if (res.music) {
         setMusicState(res.music);
         soundEngine.syncMusicState(res.music, res.serverNow ? res.serverNow - Date.now() : 0);
       }
+
+      if (pendingCouplePhoto) {
+        const up = await uploadCouplePhoto(res.room, res.token, pendingCouplePhoto);
+        if (up.url) setCouplePhotoUrl(up.url);
+      }
+
       setJoinModalOpen(false);
       setMode('play');
-      window.history.replaceState({}, '', `/join/${res.room}`);
+      window.history.replaceState({}, '', `/island/${res.room}`);
+      const pOnline = res.players?.[res.seat === 0 ? 1 : 0]?.online;
+      const pName = res.players?.[res.seat === 0 ? 1 : 0]?.profile?.name || 'your partner';
       showToast(
-        res.seat === 0
-          ? `Island ${res.room} ready! Copy & send the link to ${res.girlfriendName || 'her'} 💌`
-          : `Welcome ${res.players?.[1]?.profile?.name || res.girlfriendName}! Entering as Girlfriend ❤️`
+        pOnline
+          ? `Both of you are here! Welcome home ❤️`
+          : `Welcome home! ${pName} is right beside you as an AI Companion ✨`
       );
     },
     [showToast]
   );
 
-  // Boyfriend creates a new couple island with BOTH names
+  // Create permanent couple island saving BOTH names, BOTH custom avatars, and couple profile photo!
   const createCoupleIsland = () => {
     soundEngine.unlock();
     soundEngine.playClick();
     setErrorMsg('');
-    const bf = boyfriendName.trim() || 'Boyfriend';
-    const gf = girlfriendName.trim() || 'Girlfriend';
-    const bfProfile: AvatarProfile = { ...profile, name: bf, bodyType: 'masculine' };
-    setProfile(bfProfile);
+    const bf = boyfriendDraft.name.trim() || 'Alex';
+    const gf = girlfriendDraft.name.trim() || 'Sarah';
+    const bfProf: AvatarProfile = { ...boyfriendDraft, name: bf };
+    const gfProf: AvatarProfile = { ...girlfriendDraft, name: gf };
+    const photoToUpload = setupPhotoFile;
     getSocket().emit(
       'enter',
       {
         createCouple: true,
         boyfriendName: bf,
         girlfriendName: gf,
-        profile: bfProfile,
+        boyfriendProfile: bfProf,
+        girlfriendProfile: gfProf,
+        profile: bfProf,
       },
-      (res: Parameters<typeof applyEnterResponse>[0]) => applyEnterResponse(res)
+      (res: Parameters<typeof applyEnterResponse>[0]) => {
+        void applyEnterResponse(res, undefined, photoToUpload);
+      }
     );
   };
 
-  // Girlfriend (or returning player) joins an existing couple island room
+  // Enter an existing permanent island (never creates a duplicate!)
   const enterExistingRoom = (
     targetRoomId: string,
     explicitToken?: string,
@@ -586,7 +685,7 @@ export default function App() {
     setErrorMsg('');
     const cleaned = extractRoomIdFromInput(targetRoomId);
     if (!cleaned) {
-      setErrorMsg('Please paste a valid invite link or room code.');
+      setErrorMsg('Please paste a valid island link or room code.');
       return;
     }
     const saved = explicitToken ? { token: explicitToken } : loadRoomSession(cleaned);
@@ -599,119 +698,121 @@ export default function App() {
         updateProfileOnJoin,
         profile: updateProfileOnJoin ? profile : undefined,
       },
-      (res: Parameters<typeof applyEnterResponse>[0]) => applyEnterResponse(res, cleaned)
+      (res: Parameters<typeof applyEnterResponse>[0]) => {
+        void applyEnterResponse(res, cleaned);
+      }
     );
   };
 
   const handleCopyInvite = async () => {
-    if (!roomId || isSolo) {
-      showToast('Create your couple island first to get an invite link!');
-      return;
-    }
+    if (!roomId) return;
     const url = buildInviteUrl(roomId);
     try {
       await navigator.clipboard.writeText(url);
       setCopied(true);
-      showToast(`Invite link copied! Share with ${girlfriendName} 💌`);
+      showToast(`Permanent island link copied! Share with ${gfName} 💌`);
       window.setTimeout(() => setCopied(false), 2200);
     } catch {
-      window.prompt('Share this private invite link with your girlfriend:', url);
+      window.prompt('Permanent Midnight Island link:', url);
     }
   };
 
-  const handleMoveEmit = useCallback(
-    (t: PlayerTransform) => {
-      setMyMiniMapPos(t);
-      if (!isSolo) {
-        getSocket().emit('move', t);
-      }
-    },
-    [isSolo]
-  );
+  const handleMoveEmit = useCallback((t: PlayerTransform) => {
+    setMyMiniMapPos(t);
+    getSocket().emit('move', t);
+  }, []);
 
-  const handleHoldHandsMove = useCallback(
-    (anchor: CoupleActionAnchor) => {
-      setMyMiniMapPos({ x: anchor.x, y: anchor.y, z: anchor.z, ry: anchor.ry, anim: anchor.anim || 'idle' });
-      if (!isSolo) {
-        getSocket().emit('holdHandsMove', anchor);
-      }
-    },
-    [isSolo]
-  );
+  const handleCompanionMoveEmit = useCallback((t: PlayerTransform) => {
+    getSocket().emit('companionMove', t);
+  }, []);
 
+  const handleHoldHandsMove = useCallback((anchor: CoupleActionAnchor) => {
+    setMyMiniMapPos({ x: anchor.x, y: anchor.y, z: anchor.z, ry: anchor.ry, anim: anchor.anim || 'idle' });
+    getSocket().emit('holdHandsMove', anchor);
+  }, []);
+
+  // Trigger couple interaction: IMMEDIATE with AI companion when offline, CONSENT REQUEST when online!
   const triggerCoupleAction = (type: CoupleActionType) => {
     soundEngine.unlock();
     soundEngine.playClick();
-    if (isSolo) {
-      const myPos = sceneHandleRef.current?.getMyTransform() || { x: 0, y: 0.9, z: 6.5, ry: Math.PI };
-      const now = Date.now();
-      const duration = COUPLE_ACTION_META[type].durationMs;
-      setActiveAction({
-        type,
-        startedAt: now,
-        endsAt: now + duration,
-        initiatorSeat: mySeat,
-        anchor: { x: myPos.x, y: myPos.y, z: myPos.z, ry: myPos.ry, moving: false, anim: 'idle' },
-      });
-      setInteractionsOpen(false);
-      spawnFloatingHearts(10, COUPLE_ACTION_META[type].emoji);
-      soundEngine.playHeartChime();
-      return;
-    }
-    if (!partner?.online) {
-      showToast(`Wait for ${partner?.profile.name || 'your partner'} to join the island first 💕`);
-      return;
-    }
-    getSocket().emit('ask', type);
+    const companionPos = sceneHandleRef.current?.getPartnerTransform();
+    getSocket().emit('ask', type, companionPos ? { companionX: companionPos.x, companionZ: companionPos.z } : undefined);
     setInteractionsOpen(false);
-    showToast(`Sent ${COUPLE_ACTION_META[type].label} ${COUPLE_ACTION_META[type].emoji} invite to ${partner.profile.name}`);
-  };
-
-  const toggleFollowPartner = () => {
-    soundEngine.unlock();
-    soundEngine.playClick();
-    if (isSolo) return;
-    const amFollowing = followLink.mode === 'follow' && followLink.followerSeat === mySeat;
-    if (amFollowing) {
-      getSocket().emit('setFollow', 'none');
-      showToast('Back to independent movement!');
-    } else if (partner?.online) {
-      getSocket().emit('setFollow', 'follow');
-      showToast(`Following ${partner.profile.name}! Walk freely anytime to stop.`);
-    } else {
-      showToast('Waiting for your partner to come online 💕');
+    if (partner?.online) {
+      showToast(`Sent ${COUPLE_ACTION_META[type].label} ${COUPLE_ACTION_META[type].emoji} invite to ${partner.profile.name}`);
     }
   };
 
   const triggerSoloAction = (type: SoloActionType) => {
     soundEngine.unlock();
     soundEngine.playClick();
-    if (!isSolo) getSocket().emit('soloAction', type);
-    else spawnFloatingHearts(10, SOLO_ACTION_META[type].emoji);
+    getSocket().emit('soloAction', type);
     setInteractionsOpen(false);
   };
 
   const triggerCelebrate = (celMode: 'midnight' | 'countdown' = 'midnight') => {
     soundEngine.unlock();
     soundEngine.playHeartChime();
-    if (!isSolo) getSocket().emit('celebrate', celMode);
-    else {
-      const now = Date.now();
-      setCelebration({ active: true, startedAt: now, endsAt: now + 20000, mode: celMode });
-      spawnFloatingHearts(16, '🎆');
+    getSocket().emit('celebrate', celMode);
+  };
+
+  const toggleFollowPartner = () => {
+    soundEngine.unlock();
+    soundEngine.playClick();
+    if (partner?.online) {
+      const amFollowing = followLink.mode === 'follow' && followLink.followerSeat === mySeat;
+      getSocket().emit('setFollow', amFollowing ? 'none' : 'follow');
+      showToast(amFollowing ? 'Back to independent movement!' : `Following ${partner.profile.name}!`);
+    } else {
+      const next: CompanionMode = companionMode === 'follow' ? 'stay' : 'follow';
+      getSocket().emit('setCompanionMode', next);
+      showToast(`${COMPANION_MODE_META[next].emoji} Companion mode: ${COMPANION_MODE_META[next].label}`);
     }
   };
 
   const handleOpenPhotoBooth = () => {
     soundEngine.unlock();
-    sceneHandleRef.current?.teleportTo(11.1, -15.8, 0.25);
-    setCameraMode('photobooth');
-    showToast('Smile together! Tap Snap Polaroid 📸');
+    setPhotoMomentOpen(true);
+    setCameraMode('photomoment');
+    showToast('Choose your pose & lighting, then Snap Photo! 📸');
+  };
+
+  const handleOpenCinema = () => {
+    soundEngine.unlock();
+    sceneHandleRef.current?.teleportTo(-18, -17.5, Math.PI);
+    setCinemaSeated(true);
+    setCinemaOpen(true);
+    setCinemaPose('cuddle');
+    showToast('Welcome to Private Cinema! Pick a movie or upload MP4/WebM 🎬');
+  };
+
+  const handleSaveScreenshotToMemories = async () => {
+    if (!photoPreviewUrl || !roomId || !roomToken) return;
+    setSavingShotToMem(true);
+    try {
+      const blob = await fetch(photoPreviewUrl).then((r) => r.blob());
+      const res = await uploadMemoryPhoto(roomId, roomToken, blob, {
+        title: `${bfName} & ${gfName}`,
+        caption: `Captured together on Midnight Island ❤️`,
+        date: new Date().toISOString().slice(0, 10),
+        category: 'celebrations',
+        fileName: `midnight-island-${Date.now()}.png`,
+      });
+      if (res.memory) {
+        showToast('Saved straight into Our Memories Garden! 📸❤️');
+        setPhotoPreviewUrl(null);
+      } else {
+        showToast(res.error || 'Could not save photo.');
+      }
+    } catch {
+      showToast('Could not save screenshot.');
+    }
+    setSavingShotToMem(false);
   };
 
   const handleSnapPhoto = () => {
     soundEngine.playClick();
-    const url = sceneHandleRef.current?.capturePhoto(`${boyfriendName} ♥ ${girlfriendName} • 2027`);
+    const url = sceneHandleRef.current?.capturePhoto(`${bfName} ♥ ${gfName} • 2027`);
     if (url) {
       setPhotoPreviewUrl(url);
       soundEngine.playHeartChime();
@@ -721,10 +822,28 @@ export default function App() {
   const contextCfg = LOCATION_CONTEXT_ACTIONS[currentLoc.id];
   const amFollowing = followLink.mode === 'follow' && followLink.followerSeat === mySeat;
   const isHoldingHands = activeAction?.type === 'holdhands';
+  const isSleeping = activeAction?.type === 'sleep';
+
+  // Active avatar profile being customized
+  const customizerProfile =
+    customizingTarget === 'boyfriendDraft'
+      ? boyfriendDraft
+      : customizingTarget === 'girlfriendDraft'
+      ? girlfriendDraft
+      : profile;
+
+  const handleCustomizerChange = (nextProf: AvatarProfile) => {
+    if (customizingTarget === 'boyfriendDraft') setBoyfriendDraft(nextProf);
+    else if (customizingTarget === 'girlfriendDraft') setGirlfriendDraft(nextProf);
+    else {
+      setProfile(nextProf);
+      if (mode === 'play') getSocket().emit('updateProfile', nextProf);
+    }
+  };
 
   return (
     <div style={{ position: 'relative', width: '100vw', height: '100vh', overflow: 'hidden' }}>
-      {/* Live 3D Shared Island */}
+      {/* Live 3D Shared Permanent World */}
       <IslandCanvas
         mode={mode}
         mySeat={mySeat}
@@ -732,6 +851,18 @@ export default function App() {
         players={players}
         activeAction={activeAction}
         followLink={followLink}
+        companionMode={companionMode}
+        preferences={preferences}
+        memories={memories}
+        roomToken={roomToken}
+        unreadNotesCount={unreadNotesCount}
+        cinema={cinema}
+        cinemaSeated={cinemaSeated}
+        cinemaPose={cinemaPose}
+        photoMomentActive={photoMomentOpen}
+        photoMomentPose={photoMomentPose}
+        photoMomentLighting={photoMomentLighting}
+        photoMomentZoom={photoMomentZoom}
         celebration={celebration}
         countdownTarget={countdownTarget}
         serverOffsetMs={serverOffsetMs}
@@ -742,17 +873,42 @@ export default function App() {
         jumpRequestRef={jumpRequestRef}
         sceneHandleRef={sceneHandleRef}
         onMoveEmit={handleMoveEmit}
+        onCompanionMoveEmit={handleCompanionMoveEmit}
         onHoldHandsMove={handleHoldHandsMove}
-        onLocationChange={(id, name, icon) => setCurrentLoc({ id, name, icon })}
+        onLocationChange={(id, name, icon) => {
+          setCurrentLoc({ id, name, icon });
+          if (mode === 'play') getSocket().emit('setLocation', id);
+        }}
         onCollectHeart={(index) => {
           soundEngine.playHeartChime();
           spawnFloatingHearts(10, '💎');
-          if (!isSolo) getSocket().emit('minigame', { action: 'collectHeart', index });
+          getSocket().emit('minigame', { action: 'collectHeart', index });
         }}
         onPartnerProximity={(near) => setNearPartner(near)}
+        onOpenMemory={(photoId) => {
+          setInitialMemoryId(photoId);
+          setMemoriesOpen(true);
+        }}
+        onOpenLoveNotes={() => setLoveNotesOpen(true)}
+        onAiAutoHug={() => {
+          if (!activeAction && !partner?.online && preferences.allowHug) {
+            triggerCoupleAction('hug');
+          }
+        }}
+        onVideoElementReady={setCinemaVideoEl}
+        onVideoError={setCinemaVideoErr}
+        onOpenCinemaPanel={handleOpenCinema}
+        boyfriendName={bfName}
+        girlfriendName={gfName}
+        onTapCentralHeart={() => {
+          soundEngine.unlock();
+          soundEngine.playHeartChime();
+          spawnFloatingHearts(18, '❤️');
+          showToast('OUR LOVE, OUR WORLD, OUR FOREVER ❤️');
+        }}
       />
 
-      {/* Floating hearts */}
+      {/* Floating heart visual bursts */}
       {hearts.map((h) => (
         <div
           key={h.id}
@@ -769,7 +925,7 @@ export default function App() {
           className="glass-strong animate-in"
           style={{
             position: 'fixed',
-            top: mode === 'play' ? 70 : 22,
+            top: mode === 'play' ? 68 : 20,
             left: '50%',
             transform: 'translateX(-50%)',
             padding: '10px 20px',
@@ -788,7 +944,7 @@ export default function App() {
         </div>
       )}
 
-      {/* ============== MAIN MENU: COUPLE CREATION / GIRLFRIEND INVITE JOIN ============== */}
+      {/* ============== MAIN MENU: PERMANENT COUPLE CREATION / JOIN SCREEN ============== */}
       {mode === 'menu' && (
         <div
           style={{
@@ -798,70 +954,88 @@ export default function App() {
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            padding: 20,
-            background: 'radial-gradient(circle at 50% 45%, rgba(28,12,56,0.18) 0%, rgba(7,9,31,0.6) 100%)',
+            padding: 16,
+            background: 'radial-gradient(circle at 50% 45%, rgba(28,12,56,0.18) 0%, rgba(7,9,31,0.62) 100%)',
             pointerEvents: 'none',
           }}
         >
           <div
-            className="glass-strong animate-in"
+            className="glass-strong animate-in scroll-thin"
             style={{
               pointerEvents: 'auto',
-              width: 'min(480px, 94vw)',
+              width: 'min(510px, 95vw)',
+              maxHeight: '92vh',
+              overflowY: 'auto',
               borderRadius: 34,
-              padding: '32px 28px 26px',
+              padding: '28px 26px 24px',
               textAlign: 'center',
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
-              gap: 14,
+              gap: 13,
             }}
           >
             <div className="icon-chip" style={{ borderColor: 'rgba(255,209,102,0.5)', color: '#ffd166', fontSize: 12 }}>
-              ✨ NEW YEAR 2027 • {countdownText}
+              ✨ PERMANENT COUPLE WORLD • {countdownText}
             </div>
 
             <div>
-              <h1 className="font-serif text-glow" style={{ margin: 0, fontSize: 'clamp(28px, 6vw, 42px)', lineHeight: 1.08 }}>
+              <h1 className="font-serif text-glow" style={{ margin: 0, fontSize: 'clamp(28px, 6vw, 40px)', lineHeight: 1.08 }}>
                 MIDNIGHT ISLAND ❤️
               </h1>
-              <p style={{ margin: '6px 0 0', fontSize: 15, color: 'rgba(255,224,240,0.88)' }}>
-                “Two hearts. Two independent avatars. One shared world.”
+              <p style={{ margin: '5px 0 0', fontSize: 14.5, color: 'rgba(255,224,240,0.88)' }}>
+                “Both of us always here — online or offline.”
               </p>
             </div>
 
-            {/* DEDICATED GIRLFRIEND INVITE JOIN SCREEN (/join/ROOMID) */}
+            {/* RETURNING / INVITED PARTNER VIEW (/island/LOVE... or /join/LOVE...) */}
             {initialInviteRoom ? (
               inviteLoading ? (
-                <div style={{ padding: 20, color: 'var(--text-muted)' }}>Opening your private island... ✨</div>
+                <div style={{ padding: 20, color: 'var(--text-muted)' }}>Opening your private world... ✨</div>
               ) : inviteInfo ? (
-                <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 14 }}>
-                  <div
-                    className="glass"
-                    style={{
-                      padding: 18,
-                      borderRadius: 22,
-                      borderColor: 'rgba(255,111,165,0.55)',
-                    }}
-                  >
-                    <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 4 }}>
-                      You’ve been invited to our private island
-                    </div>
-                    <div className="font-serif" style={{ fontSize: 26, fontWeight: 700, color: '#fff' }}>
+                <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 13 }}>
+                  <div className="glass" style={{ padding: 18, borderRadius: 22, borderColor: 'rgba(255,111,165,0.55)' }}>
+                    {inviteInfo.couplePhotoUrl && (
+                      <img
+                        src={resolveMediaUrl(inviteInfo.couplePhotoUrl)}
+                        alt="Couple"
+                        style={{
+                          width: 94,
+                          height: 94,
+                          borderRadius: '50%',
+                          objectFit: 'cover',
+                          border: '3px solid #ffd166',
+                          marginBottom: 10,
+                          boxShadow: '0 0 24px rgba(255,111,165,0.5)',
+                        }}
+                      />
+                    )}
+                    <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Our Private Island • {inviteInfo.room}</div>
+                    <div className="font-serif" style={{ fontSize: 26, fontWeight: 700, marginTop: 2 }}>
                       {inviteInfo.boyfriendName} <span style={{ color: '#ff6fa5' }}>❤️</span> {inviteInfo.girlfriendName}
                     </div>
-                    <div style={{ fontSize: 12.5, color: '#ffd166', marginTop: 6 }}>
-                      Room {inviteInfo.room} • Joining as <strong>{inviteInfo.girlfriendName} (Girlfriend)</strong>
+                    <div style={{ fontSize: 12, color: '#ffd166', marginTop: 6 }}>
+                      {inviteInfo.memoriesCount || 0} Memories 📸 • {inviteInfo.notesCount || 0} Love Notes 💌
                     </div>
                   </div>
 
                   <button
                     className="btn-primary pulse-glow"
-                    style={{ width: '100%', fontSize: 16.5, padding: '15px 24px' }}
+                    style={{ width: '100%', fontSize: 16, padding: '14px 24px' }}
                     onClick={() => enterExistingRoom(inviteInfo.room, undefined, 'girlfriend', false)}
                   >
-                    Enter Our Island ❤️
+                    Enter Our Island as {inviteInfo.girlfriendName} ❤️
                   </button>
+
+                  {!inviteInfo.boyfriendOnline && (
+                    <button
+                      className="btn-ghost"
+                      style={{ width: '100%', fontSize: 13.5 }}
+                      onClick={() => enterExistingRoom(inviteInfo.room, undefined, 'boyfriend', false)}
+                    >
+                      Enter as {inviteInfo.boyfriendName} (Boyfriend)
+                    </button>
+                  )}
 
                   {errorMsg && <div style={{ color: '#fda4af', fontSize: 13 }}>{errorMsg}</div>}
                 </div>
@@ -875,37 +1049,94 @@ export default function App() {
                       window.location.reload();
                     }}
                   >
-                    Go to Couple Setup
+                    Create Permanent Island
                   </button>
                 </div>
               )
             ) : (
-              /* BOYFRIEND COUPLE CREATION SETUP SCREEN */
-              <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 11, marginTop: 4 }}>
+              /* PERMANENT COUPLE CREATION SCREEN */
+              <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 11 }}>
+                {/* Couple profile photo uploader */}
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
+                  <input
+                    ref={setupPhotoInputRef}
+                    type="file"
+                    accept="image/*"
+                    style={{ display: 'none' }}
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (!f) return;
+                      setSetupPhotoFile(f);
+                      setSetupPhotoPreview(URL.createObjectURL(f));
+                    }}
+                  />
+                  <button
+                    className="glass"
+                    onClick={() => setupPhotoInputRef.current?.click()}
+                    style={{
+                      width: 78,
+                      height: 78,
+                      borderRadius: '50%',
+                      overflow: 'hidden',
+                      padding: 0,
+                      border: '2px dashed rgba(255,209,102,0.65)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontSize: 11,
+                      color: '#ffd166',
+                    }}
+                    title="Upload couple profile photo"
+                  >
+                    {setupPhotoPreview ? (
+                      <img src={setupPhotoPreview} alt="Preview" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    ) : (
+                      <span>📸<br />Photo</span>
+                    )}
+                  </button>
+                  <div style={{ textAlign: 'left', fontSize: 12, color: 'var(--text-muted)' }}>
+                    <strong style={{ color: '#fff', display: 'block' }}>Couple Profile Photo</strong>
+                    Shown on your private invite screen
+                  </div>
+                </div>
+
+                {/* Names + Individual Avatar Customizers */}
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, textAlign: 'left' }}>
                   <div>
-                    <label style={{ fontSize: 11.5, color: 'var(--text-muted)', display: 'block', marginBottom: 4, paddingLeft: 4 }}>
+                    <label style={{ fontSize: 11.5, color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>
                       Boyfriend Name
                     </label>
                     <input
                       className="field-input"
                       maxLength={18}
-                      value={boyfriendName}
-                      onChange={(e) => setBoyfriendName(e.target.value)}
-                      placeholder="Boyfriend name"
+                      value={boyfriendDraft.name}
+                      onChange={(e) => setBoyfriendDraft({ ...boyfriendDraft, name: e.target.value })}
                     />
+                    <button
+                      className="icon-chip"
+                      style={{ width: '100%', marginTop: 6, fontSize: 11.5 }}
+                      onClick={() => setCustomizingTarget('boyfriendDraft')}
+                    >
+                      <Palette size={12} /> Customize {boyfriendDraft.name || 'BF'}
+                    </button>
                   </div>
                   <div>
-                    <label style={{ fontSize: 11.5, color: 'var(--text-muted)', display: 'block', marginBottom: 4, paddingLeft: 4 }}>
+                    <label style={{ fontSize: 11.5, color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>
                       Girlfriend Name
                     </label>
                     <input
                       className="field-input"
                       maxLength={18}
-                      value={girlfriendName}
-                      onChange={(e) => setGirlfriendName(e.target.value)}
-                      placeholder="Girlfriend name"
+                      value={girlfriendDraft.name}
+                      onChange={(e) => setGirlfriendDraft({ ...girlfriendDraft, name: e.target.value })}
                     />
+                    <button
+                      className="icon-chip"
+                      style={{ width: '100%', marginTop: 6, fontSize: 11.5 }}
+                      onClick={() => setCustomizingTarget('girlfriendDraft')}
+                    >
+                      <Palette size={12} /> Customize {girlfriendDraft.name || 'GF'}
+                    </button>
                   </div>
                 </div>
 
@@ -919,7 +1150,7 @@ export default function App() {
 
                 <button
                   className="btn-ghost"
-                  style={{ width: '100%', fontSize: 14.5, padding: '11px 22px' }}
+                  style={{ width: '100%', fontSize: 14 }}
                   onClick={() => {
                     soundEngine.unlock();
                     setErrorMsg('');
@@ -927,19 +1158,8 @@ export default function App() {
                   }}
                 >
                   <Link2 size={15} style={{ verticalAlign: 'middle', marginRight: 7 }} />
-                  Join Partner With Invite Link
+                  Open Existing Island Link
                 </button>
-
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                  <button className="btn-ghost" onClick={() => setCustomizerOpen(true)}>
-                    <Palette size={15} style={{ verticalAlign: 'middle', marginRight: 6 }} />
-                    Customize Avatar
-                  </button>
-                  <button className="btn-ghost" onClick={() => setSettingsOpen(true)}>
-                    <SettingsIcon size={15} style={{ verticalAlign: 'middle', marginRight: 6 }} />
-                    Settings
-                  </button>
-                </div>
 
                 {errorMsg && <div style={{ color: '#fda4af', fontSize: 13 }}>{errorMsg}</div>}
               </div>
@@ -962,59 +1182,62 @@ export default function App() {
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              gap: 8,
+              gap: 6,
               pointerEvents: 'none',
             }}
           >
-            <div className="glass" style={{ pointerEvents: 'auto', borderRadius: 999, padding: '6px 12px', display: 'flex', alignItems: 'center', gap: 9, fontSize: 12.5 }}>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontWeight: 700 }}>
+            <div className="glass" style={{ pointerEvents: 'auto', borderRadius: 999, padding: '5px 12px', display: 'flex', alignItems: 'center', gap: 8, fontSize: 12 }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontWeight: 700 }}>
                 <span style={{ width: 8, height: 8, borderRadius: '50%', background: connected ? '#34d399' : '#f87171' }} />
-                {profile.name} <span style={{ fontSize: 10, opacity: 0.7 }}>({myRole === 'boyfriend' ? 'BF' : 'GF'})</span>
+                {profile.name}
               </span>
               <span style={{ color: '#ff6fa5' }}>♥</span>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: partner?.online ? '#fff' : 'rgba(255,255,255,0.5)' }}>
-                <span style={{ width: 7, height: 7, borderRadius: '50%', background: partner?.online ? '#ff6fa5' : '#64748b' }} />
-                {partner?.profile?.name || (myRole === 'boyfriend' ? girlfriendName : boyfriendName)}
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                <span style={{ width: 7, height: 7, borderRadius: '50%', background: partner?.online ? '#34d399' : '#c084fc' }} />
+                {partner?.profile?.name || (myRole === 'boyfriend' ? gfName : bfName)}
+                <span style={{ fontSize: 10, opacity: 0.72 }}>{partner?.online ? '' : '(AI)'}</span>
               </span>
-              <span className="desktop-only" style={{ fontSize: 11, color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: 3 }}>
-                {connected ? <Wifi size={12} color="#34d399" /> : <WifiOff size={12} color="#f87171" />}
+              <span className="desktop-only" style={{ fontSize: 10.5, color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                {connected ? <Wifi size={11} color="#34d399" /> : <WifiOff size={11} color="#f87171" />}
                 {latencyMs !== null ? `${latencyMs}ms` : '...'}
               </span>
             </div>
 
-            <div className="glass desktop-only" style={{ pointerEvents: 'auto', borderRadius: 999, padding: '6px 14px', display: 'flex', alignItems: 'center', gap: 10, fontSize: 12.5 }}>
-              <span style={{ fontWeight: 600 }}>
-                {currentLoc.icon} {currentLoc.name}
-              </span>
+            <div className="glass desktop-only" style={{ pointerEvents: 'auto', borderRadius: 999, padding: '5px 14px', display: 'flex', alignItems: 'center', gap: 10, fontSize: 12 }}>
+              <span style={{ fontWeight: 600 }}>{currentLoc.icon} {currentLoc.name}</span>
               <span style={{ opacity: 0.35 }}>|</span>
-              <span className="gold-glow" style={{ color: '#ffd166', fontWeight: 800 }}>
-                🎆 {countdownText}
-              </span>
+              <span className="gold-glow" style={{ color: '#ffd166', fontWeight: 800 }}>🎆 {countdownText}</span>
             </div>
 
-            <div style={{ pointerEvents: 'auto', display: 'flex', alignItems: 'center', gap: 6 }}>
-              <button className="icon-chip glass" onClick={handleCopyInvite} title="Copy private invite link for your partner">
+            <div style={{ pointerEvents: 'auto', display: 'flex', alignItems: 'center', gap: 5 }}>
+              <button className="icon-chip glass" onClick={handleCopyInvite} title="Copy permanent island link">
                 {copied ? <Check size={14} color="#34d399" /> : <Copy size={14} />}
                 <span className="desktop-only">{copied ? 'Copied!' : roomId}</span>
               </button>
-              <button
-                className={`icon-chip glass ${musicOpen ? 'active' : ''}`}
-                onClick={() => {
-                  soundEngine.unlock();
-                  setMusicOpen((v) => !v);
-                }}
-                title="Shared Music Player"
-              >
+              <button className="icon-chip glass" onClick={() => { setInitialMemoryId(null); setMemoriesOpen(true); }} title="Our Memories Garden">
+                <ImageIcon size={14} />
+              </button>
+              <button className="icon-chip glass" onClick={() => setLoveNotesOpen(true)} title="Love Notes Board" style={{ position: 'relative' }}>
+                <Mail size={14} />
+                {unreadNotesCount > 0 && (
+                  <span style={{ position: 'absolute', top: -4, right: -4, width: 15, height: 15, borderRadius: '50%', background: '#ff4d6d', color: '#fff', fontSize: 9.5, fontWeight: 700, lineHeight: '15px', textAlign: 'center' }}>
+                    {unreadNotesCount}
+                  </span>
+                )}
+              </button>
+              <button className={`icon-chip glass ${cinemaOpen ? 'active' : ''}`} onClick={handleOpenCinema} title="Private Cinema Movie Night">
+                <Film size={14} />
+              </button>
+              <button className={`icon-chip glass ${photoMomentOpen ? 'active' : ''}`} onClick={handleOpenPhotoBooth} title="Couple Photo Moment">
+                <Camera size={14} />
+              </button>
+              <button className={`icon-chip glass ${musicOpen ? 'active' : ''}`} onClick={() => { soundEngine.unlock(); setMusicOpen((v) => !v); }} title="Shared Music Player">
                 <Music size={14} />
               </button>
-              <button
-                className={`icon-chip glass ${showMiniMap ? 'active' : ''}`}
-                onClick={() => setShowMiniMap((v) => !v)}
-                title="Toggle mini-map"
-              >
+              <button className="icon-chip glass" onClick={() => setPrefsOpen(true)} title="Companion Mode & Preferences">
                 <Compass size={14} />
               </button>
-              <button className="icon-chip glass" onClick={() => setCustomizerOpen(true)} title="Customize Avatar">
+              <button className="icon-chip glass" onClick={() => setCustomizingTarget('me')} title="Customize Avatar">
                 <Palette size={14} />
               </button>
               <button className="icon-chip glass" onClick={() => setSettingsOpen(true)} title="Settings">
@@ -1023,16 +1246,16 @@ export default function App() {
             </div>
           </div>
 
-          {/* Contextual destination interaction pill (Beach / Dance Floor / Couple House / etc.) */}
+          {/* Location context quick pill */}
           {contextCfg && !activeAction && !interactionsOpen && (
             <div
               className="glass animate-in"
               style={{
                 position: 'fixed',
-                top: 62,
+                top: 58,
                 left: 14,
                 borderRadius: 18,
-                padding: '7px 10px',
+                padding: '6px 10px',
                 display: 'flex',
                 alignItems: 'center',
                 gap: 6,
@@ -1041,26 +1264,31 @@ export default function App() {
                 overflowX: 'auto',
               }}
             >
-              <span style={{ fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap', marginRight: 2 }}>
+              <span style={{ fontSize: 11.5, fontWeight: 700, whiteSpace: 'nowrap' }}>
                 {currentLoc.icon} {currentLoc.name}:
               </span>
               {contextCfg.actions.map((act) => (
-                <button
-                  key={act}
-                  className="icon-chip"
-                  style={{ fontSize: 11.5, padding: '4px 9px' }}
-                  onClick={() => triggerCoupleAction(act)}
-                >
+                <button key={act} className="icon-chip" style={{ fontSize: 11, padding: '4px 8px' }} onClick={() => triggerCoupleAction(act)}>
                   {COUPLE_ACTION_META[act].emoji} {COUPLE_ACTION_META[act].label}
                 </button>
               ))}
+              {contextCfg.special === 'memories' && (
+                <button className="icon-chip active" style={{ fontSize: 11, padding: '4px 8px' }} onClick={() => { setInitialMemoryId(null); setMemoriesOpen(true); }}>
+                  📸 Open Gallery
+                </button>
+              )}
+              {contextCfg.special === 'cinema' && (
+                <button className="icon-chip active" style={{ fontSize: 11, padding: '4px 8px' }} onClick={handleOpenCinema}>
+                  🎬 Sit & Watch
+                </button>
+              )}
               {contextCfg.special === 'photo' && (
-                <button className="icon-chip active" style={{ fontSize: 11.5, padding: '4px 9px' }} onClick={handleOpenPhotoBooth}>
+                <button className="icon-chip active" style={{ fontSize: 11, padding: '4px 8px' }} onClick={handleOpenPhotoBooth}>
                   📸 Booth
                 </button>
               )}
               {contextCfg.special === 'celebrate' && (
-                <button className="icon-chip active" style={{ fontSize: 11.5, padding: '4px 9px' }} onClick={() => triggerCelebrate('midnight')}>
+                <button className="icon-chip active" style={{ fontSize: 11, padding: '4px 8px' }} onClick={() => triggerCelebrate('midnight')}>
                   🎆 Fireworks
                 </button>
               )}
@@ -1080,39 +1308,55 @@ export default function App() {
             />
           )}
 
-          {/* Photo Booth shutter */}
+          {/* Photo Booth floating shutter */}
           {cameraMode === 'photobooth' && (
-            <div
-              className="glass-strong animate-in"
-              style={{
-                position: 'fixed',
-                top: 118,
-                left: '50%',
-                transform: 'translateX(-50%)',
-                borderRadius: 999,
-                padding: '8px 14px',
-                display: 'flex',
-                gap: 8,
-                zIndex: 42,
-              }}
-            >
+            <div className="glass-strong animate-in" style={{ position: 'fixed', top: 118, left: '50%', transform: 'translateX(-50%)', borderRadius: 999, padding: '8px 14px', display: 'flex', gap: 8, zIndex: 42 }}>
               <button className="btn-primary" style={{ padding: '8px 18px' }} onClick={handleSnapPhoto}>
-                <Camera size={15} style={{ verticalAlign: 'middle', marginRight: 6 }} />
-                Snap Polaroid!
+                <Camera size={15} style={{ verticalAlign: 'middle', marginRight: 6 }} /> Snap Polaroid!
               </button>
-              <button className="btn-ghost" style={{ padding: '8px 14px' }} onClick={() => setCameraMode('follow')}>
-                Done
-              </button>
+              <button className="btn-ghost" style={{ padding: '8px 14px' }} onClick={() => setCameraMode('follow')}>Done</button>
             </div>
           )}
 
-          {/* Active Hold Hands / Follow / Couple Action bar */}
-          {(activeAction || amFollowing) && (
+          {/* Close-Range Contextual Interaction Bar (WORKS WITH BOTH REAL PARTNER & OFFLINE AI COMPANION!) */}
+          {nearPartner && !activeAction && !interactionsOpen && (
+            <div
+              className="glass-strong animate-in scroll-thin"
+              style={{
+                position: 'fixed',
+                bottom: 74,
+                left: '50%',
+                transform: 'translateX(-50%)',
+                borderRadius: 999,
+                padding: '6px 10px',
+                display: 'flex',
+                gap: 5,
+                zIndex: 37,
+                maxWidth: 'calc(100vw - 16px)',
+                overflowX: 'auto',
+                borderColor: 'rgba(255,111,165,0.55)',
+              }}
+            >
+              {PROXIMITY_ACTIONS.map((act) => (
+                <button
+                  key={act}
+                  className="icon-chip"
+                  style={{ fontSize: 11.5, padding: '5px 10px' }}
+                  onClick={() => triggerCoupleAction(act)}
+                >
+                  {COUPLE_ACTION_META[act].emoji} {COUPLE_ACTION_META[act].label}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* Active Couple Action / Sleep / Hold Hands bar */}
+          {activeAction && (
             <div
               className="glass-strong animate-in"
               style={{
                 position: 'fixed',
-                bottom: 84,
+                bottom: 76,
                 left: '50%',
                 transform: 'translateX(-50%)',
                 borderRadius: 999,
@@ -1120,50 +1364,24 @@ export default function App() {
                 display: 'flex',
                 alignItems: 'center',
                 gap: 10,
-                zIndex: 38,
-                borderColor: 'rgba(255,111,165,0.6)',
+                zIndex: 39,
+                borderColor: 'rgba(255,209,102,0.65)',
               }}
             >
               <span style={{ fontSize: 13.5, fontWeight: 700 }}>
                 {isHoldingHands
-                  ? '🫶 Holding Hands — move with WASD / Joystick to walk together!'
-                  : amFollowing
-                  ? `🚶 Following ${partner?.profile.name}`
-                  : `${COUPLE_ACTION_META[activeAction!.type].emoji} ${COUPLE_ACTION_META[activeAction!.type].label}`}
+                  ? '🫶 Holding Hands — move to walk together!'
+                  : isSleeping
+                  ? '🥰 Sleeping peacefully together...'
+                  : `${COUPLE_ACTION_META[activeAction.type].emoji} ${COUPLE_ACTION_META[activeAction.type].label}`}
               </span>
-              <button
-                className="icon-chip"
-                onClick={() => {
-                  if (activeAction) getSocket().emit('cancelAction');
-                  else getSocket().emit('setFollow', 'none');
-                }}
-              >
-                <X size={12} /> {isHoldingHands ? 'Release Hands' : amFollowing ? 'Stop Following' : 'Stop'}
+              <button className="icon-chip" onClick={() => getSocket().emit('cancelAction')}>
+                <X size={12} /> {isHoldingHands ? 'Release Hands' : isSleeping ? 'Wake Up' : 'End'}
               </button>
             </div>
           )}
 
-          {/* Proximity hint */}
-          {nearPartner && !activeAction && !amFollowing && !interactionsOpen && (
-            <div
-              className="glass desktop-only"
-              style={{
-                position: 'fixed',
-                bottom: 84,
-                left: '50%',
-                transform: 'translateX(-50%)',
-                borderRadius: 999,
-                padding: '5px 14px',
-                fontSize: 12,
-                color: '#ffd6e7',
-                zIndex: 30,
-              }}
-            >
-              Press <strong>E</strong> to interact or hold hands with {partner?.profile.name} 💕
-            </div>
-          )}
-
-          {/* Incoming Couple Interaction Consent Toast */}
+          {/* Incoming online consent toast */}
           {incomingReq && (
             <div
               className="glass-strong animate-in"
@@ -1184,28 +1402,13 @@ export default function App() {
               }}
             >
               <div style={{ fontSize: 15, fontWeight: 700 }}>
-                {incomingReq.fromName} asks: {COUPLE_ACTION_META[incomingReq.type].label}{' '}
-                {COUPLE_ACTION_META[incomingReq.type].emoji}?
+                {incomingReq.fromName} asks: {COUPLE_ACTION_META[incomingReq.type].label} {COUPLE_ACTION_META[incomingReq.type].emoji}?
               </div>
               <div style={{ display: 'flex', gap: 10, justifyContent: 'center' }}>
-                <button
-                  className="btn-primary"
-                  style={{ padding: '8px 20px' }}
-                  onClick={() => {
-                    getSocket().emit('answer', true);
-                    setIncomingReq(null);
-                  }}
-                >
+                <button className="btn-primary" style={{ padding: '8px 20px' }} onClick={() => { getSocket().emit('answer', true); setIncomingReq(null); }}>
                   Accept ❤️
                 </button>
-                <button
-                  className="btn-ghost"
-                  style={{ padding: '8px 16px' }}
-                  onClick={() => {
-                    getSocket().emit('answer', false);
-                    setIncomingReq(null);
-                  }}
-                >
+                <button className="btn-ghost" style={{ padding: '8px 16px' }} onClick={() => { getSocket().emit('answer', false); setIncomingReq(null); }}>
                   Not now
                 </button>
               </div>
@@ -1213,14 +1416,7 @@ export default function App() {
           )}
 
           {/* Mobile Touch Controls */}
-          {isTouchDevice && (
-            <MobileJoystick
-              joystickRef={joystickRef}
-              onJump={() => {
-                jumpRequestRef.current = true;
-              }}
-            />
-          )}
+          {isTouchDevice && <MobileJoystick joystickRef={joystickRef} onJump={() => { jumpRequestRef.current = true; }} />}
 
           {/* Bottom Floating Action Bar */}
           <div
@@ -1241,40 +1437,21 @@ export default function App() {
             }}
           >
             <button
-              className={`icon-chip ${isHoldingHands ? 'active' : ''}`}
-              style={{ background: isHoldingHands ? undefined : 'rgba(255,111,165,0.22)', borderColor: 'rgba(255,111,165,0.55)' }}
-              onClick={() => {
-                if (isHoldingHands) getSocket().emit('cancelAction');
-                else triggerCoupleAction('holdhands');
-              }}
-            >
-              🫶 <span className="desktop-only">{isHoldingHands ? 'Release' : 'Hold Hands'}</span>
-            </button>
-
-            <button
-              className={`icon-chip ${amFollowing ? 'active' : ''}`}
+              className={`icon-chip ${amFollowing || (!partner?.online && companionMode === 'follow') ? 'active' : ''}`}
               onClick={toggleFollowPartner}
-              title={amFollowing ? 'Stop following partner' : 'Follow partner automatically'}
+              title="Toggle Follow / Walk Together"
             >
               <Footprints size={14} />
-              <span className="desktop-only">{amFollowing ? 'Stop' : 'Follow'}</span>
+              <span className="desktop-only">{partner?.online ? (amFollowing ? 'Stop' : 'Follow') : COMPANION_MODE_META[companionMode].label}</span>
             </button>
 
-            <button
-              className={`icon-chip ${interactionsOpen ? 'active' : ''}`}
-              onClick={() => setInteractionsOpen((v) => !v)}
-            >
+            <button className={`icon-chip ${interactionsOpen ? 'active' : ''}`} onClick={() => setInteractionsOpen((v) => !v)}>
               <Heart size={14} />
               <span className="desktop-only">Interact</span>
             </button>
 
-            <button
-              className="btn-gold pulse-glow"
-              style={{ padding: '8px 14px', fontSize: 12.5, whiteSpace: 'nowrap' }}
-              onClick={() => triggerCelebrate('midnight')}
-            >
-              <Sparkles size={13} style={{ verticalAlign: 'middle', marginRight: 4 }} />
-              Celebrate ❤️
+            <button className="btn-gold pulse-glow" style={{ padding: '8px 14px', fontSize: 12.5, whiteSpace: 'nowrap' }} onClick={() => triggerCelebrate('midnight')}>
+              <Sparkles size={13} style={{ verticalAlign: 'middle', marginRight: 4 }} /> Celebrate ❤️
             </button>
 
             <button className={`icon-chip ${gamesOpen ? 'active' : ''}`} onClick={() => setGamesOpen(true)}>
@@ -1284,74 +1461,35 @@ export default function App() {
 
             <button
               className={`icon-chip ${chatOpen ? 'active' : ''}`}
-              onClick={() =>
-                setChatOpen((v) => {
-                  if (!v) setUnreadChat(0);
-                  return !v;
-                })
-              }
+              onClick={() => setChatOpen((v) => { if (!v) setUnreadChat(0); return !v; })}
               style={{ position: 'relative' }}
             >
               <MessageCircle size={14} />
               <span className="desktop-only">Chat</span>
               {unreadChat > 0 && !chatOpen && (
-                <span
-                  style={{
-                    position: 'absolute',
-                    top: -4,
-                    right: -4,
-                    background: '#ff4d6d',
-                    color: '#fff',
-                    borderRadius: '50%',
-                    width: 17,
-                    height: 17,
-                    fontSize: 10,
-                    fontWeight: 700,
-                    lineHeight: '17px',
-                    textAlign: 'center',
-                  }}
-                >
+                <span style={{ position: 'absolute', top: -4, right: -4, background: '#ff4d6d', color: '#fff', borderRadius: '50%', width: 17, height: 17, fontSize: 10, fontWeight: 700, lineHeight: '17px', textAlign: 'center' }}>
                   {unreadChat}
                 </span>
               )}
             </button>
 
-            <button className="icon-chip" onClick={() => setMapOpen(true)} title="Explore Destinations">
+            <button className="icon-chip" onClick={() => setMapOpen(true)}>
               <MapPin size={14} />
               <span className="desktop-only">Places</span>
             </button>
           </div>
 
-          {/* Shared Music Player Panel */}
-          {musicOpen && (
-            <MusicPlayerPanel
-              roomId={roomId}
-              isSolo={isSolo}
-              music={musicState}
-              serverOffsetMs={serverOffsetMs}
-              volume={settings.musicVolume}
-              muted={settings.muted}
-              onVolumeChange={(vol) => setSettings((s) => ({ ...s, musicVolume: vol, muted: vol === 0 }))}
-              onToggleMute={() => setSettings((s) => ({ ...s, muted: !s.muted }))}
-              onCommand={(cmd) => {
-                soundEngine.unlock();
-                if (!isSolo) getSocket().emit('music', cmd);
-              }}
-              onClose={() => setMusicOpen(false)}
-            />
-          )}
-
-          {/* Interaction Menu */}
+          {/* Expanded Interaction Menu */}
           {interactionsOpen && (
             <div
               className="glass-strong animate-in scroll-thin"
               style={{
                 position: 'fixed',
-                bottom: 82,
+                bottom: 80,
                 left: '50%',
                 transform: 'translateX(-50%)',
-                width: 'min(480px, calc(100vw - 24px))',
-                maxHeight: '58vh',
+                width: 'min(490px, calc(100vw - 24px))',
+                maxHeight: '60vh',
                 overflowY: 'auto',
                 borderRadius: 24,
                 padding: 16,
@@ -1359,10 +1497,10 @@ export default function App() {
               }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                <div style={{ fontWeight: 700, fontSize: 15 }}>Couple Interactions 💕</div>
-                <button className="icon-chip" onClick={() => setInteractionsOpen(false)}>
-                  <X size={13} />
-                </button>
+                <div style={{ fontWeight: 700, fontSize: 15 }}>
+                  Couple Interactions 💕 {!partner?.online && <span style={{ fontSize: 11, color: '#c084fc' }}>(Instant AI Mode)</span>}
+                </div>
+                <button className="icon-chip" onClick={() => setInteractionsOpen(false)}><X size={13} /></button>
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
                 {(Object.keys(COUPLE_ACTION_META) as CoupleActionType[]).map((key) => {
@@ -1372,17 +1510,7 @@ export default function App() {
                       key={key}
                       onClick={() => triggerCoupleAction(key)}
                       className="glass"
-                      style={{
-                        borderRadius: 14,
-                        padding: '10px 6px',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        alignItems: 'center',
-                        gap: 4,
-                        fontSize: 12,
-                        fontWeight: 600,
-                        borderColor: `${meta.color}55`,
-                      }}
+                      style={{ borderRadius: 14, padding: '10px 6px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, fontSize: 12, fontWeight: 600, borderColor: `${meta.color}55` }}
                     >
                       <span style={{ fontSize: 22 }}>{meta.emoji}</span>
                       <span>{meta.label}</span>
@@ -1390,69 +1518,88 @@ export default function App() {
                   );
                 })}
               </div>
-
-              <div style={{ fontSize: 11.5, color: 'var(--text-muted)', margin: '12px 0 6px' }}>
-                Quick Emotes (Instant)
-              </div>
+              <div style={{ fontSize: 11.5, color: 'var(--text-muted)', margin: '12px 0 6px' }}>Quick Emotes</div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
                 {(Object.keys(SOLO_ACTION_META) as SoloActionType[]).map((key) => (
-                  <button
-                    key={key}
-                    className="icon-chip"
-                    style={{ padding: '9px 6px', borderRadius: 12 }}
-                    onClick={() => triggerSoloAction(key)}
-                  >
+                  <button key={key} className="icon-chip" style={{ padding: '9px 6px', borderRadius: 12 }} onClick={() => triggerSoloAction(key)}>
                     {SOLO_ACTION_META[key].emoji} {SOLO_ACTION_META[key].label}
                   </button>
                 ))}
               </div>
-
-              <div style={{ marginTop: 10, display: 'flex', gap: 8 }}>
-                <button className="btn-ghost" style={{ flex: 1, fontSize: 12 }} onClick={toggleFollowPartner}>
-                  {amFollowing ? 'Stop Following' : 'Follow Partner'}
-                </button>
-                <button
-                  className="btn-gold"
-                  style={{ flex: 1, fontSize: 12 }}
-                  onClick={() => {
-                    triggerCelebrate('countdown');
-                    setInteractionsOpen(false);
-                  }}
-                >
-                  ⏳ 10s Countdown
-                </button>
-              </div>
             </div>
           )}
 
-          {/* Chat Panel */}
+          {/* Modals */}
+          {cinemaOpen && (
+            <CinemaPanel
+              roomId={roomId}
+              roomToken={roomToken}
+              cinema={cinema}
+              videoEl={cinemaVideoEl}
+              videoError={cinemaVideoErr}
+              cinemaPose={cinemaPose}
+              localVolume={settings.musicVolume}
+              localMuted={settings.muted}
+              onVolumeChange={(vol) => setSettings((s) => ({ ...s, musicVolume: vol, muted: vol === 0 }))}
+              onToggleMute={() => setSettings((s) => ({ ...s, muted: !s.muted }))}
+              onCinemaCommand={(cmd) => { soundEngine.unlock(); getSocket().emit('cinema:update', cmd); }}
+              onPoseChange={(p) => {
+                setCinemaPose(p);
+                if (p === 'stand') setCinemaSeated(false);
+                else setCinemaSeated(true);
+              }}
+              onScreenshot={handleSnapPhoto}
+              onClearError={() => setCinemaVideoErr('')}
+              onClose={() => { setCinemaOpen(false); setCinemaSeated(false); }}
+            />
+          )}
+
+          {photoMomentOpen && (
+            <PhotoMomentPanel
+              pose={photoMomentPose}
+              lighting={photoMomentLighting}
+              zoom={photoMomentZoom}
+              onChangePose={setPhotoMomentPose}
+              onChangeLighting={setPhotoMomentLighting}
+              onChangeZoom={setPhotoMomentZoom}
+              onSnap={handleSnapPhoto}
+              onClose={() => { setPhotoMomentOpen(false); setCameraMode('follow'); }}
+            />
+          )}
+
+          {musicOpen && (
+            <MusicPlayerPanel
+              roomId={roomId}
+              isSolo={false}
+              music={musicState}
+              serverOffsetMs={serverOffsetMs}
+              volume={settings.musicVolume}
+              muted={settings.muted}
+              onVolumeChange={(vol) => setSettings((s) => ({ ...s, musicVolume: vol, muted: vol === 0 }))}
+              onToggleMute={() => setSettings((s) => ({ ...s, muted: !s.muted }))}
+              onCommand={(cmd) => { soundEngine.unlock(); getSocket().emit('music', cmd); }}
+              onClose={() => setMusicOpen(false)}
+            />
+          )}
+
           {chatOpen && (
             <ChatPanel
               messages={chat}
               mySeat={mySeat}
               partnerTypingName={partnerTypingName}
-              onSend={(text, kind) => {
-                if (!isSolo) getSocket().emit('chat', { text, kind });
-              }}
-              onReact={(msgId, emoji) => {
-                if (!isSolo) getSocket().emit('react', { msgId, emoji });
-              }}
-              onTyping={(isTyping) => {
-                if (!isSolo) getSocket().emit('typing', isTyping);
-              }}
+              onSend={(text, kind) => getSocket().emit('chat', { text, kind })}
+              onReact={(msgId, emoji) => getSocket().emit('react', { msgId, emoji })}
+              onTyping={(isTyping) => getSocket().emit('typing', isTyping)}
               onClose={() => setChatOpen(false)}
             />
           )}
 
-          {/* Mini-Games Panel */}
           {gamesOpen && (
             <MiniGamesPanel
               miniGame={miniGame}
               mySeat={mySeat}
               players={players}
-              onStart={(type: MiniGameType, subType?: 'truth' | 'dare') =>
-                getSocket().emit('minigame', { action: 'start', type, subType })
-              }
+              onStart={(type: MiniGameType, subType?: 'truth' | 'dare') => getSocket().emit('minigame', { action: 'start', type, subType })}
               onNext={(subType?: 'truth' | 'dare') => getSocket().emit('minigame', { action: 'next', subType })}
               onAnswer={(value: string) => getSocket().emit('minigame', { action: 'answer', value })}
               onReveal={() => getSocket().emit('minigame', { action: 'reveal' })}
@@ -1463,26 +1610,46 @@ export default function App() {
             />
           )}
 
-          {/* Shared Destinations Sheet */}
+          {memoriesOpen && (
+            <MemoriesModal
+              roomId={roomId}
+              roomToken={roomToken}
+              mySeat={mySeat}
+              memories={memories}
+              initialPhotoId={initialMemoryId}
+              onClose={() => setMemoriesOpen(false)}
+            />
+          )}
+
+          {loveNotesOpen && (
+            <LoveNotesModal
+              notes={loveNotes}
+              mySeat={mySeat}
+              onAdd={(text) => getSocket().emit('loveNote:add', text)}
+              onMarkRead={() => getSocket().emit('loveNote:read')}
+              onReact={(noteId, emoji) => getSocket().emit('loveNote:react', { noteId, emoji })}
+              onClose={() => setLoveNotesOpen(false)}
+            />
+          )}
+
+          {prefsOpen && (
+            <PreferencesPanel
+              companionMode={companionMode}
+              preferences={preferences}
+              partnerName={partner?.profile.name || (myRole === 'boyfriend' ? gfName : bfName)}
+              partnerOnline={Boolean(partner?.online)}
+              onChangeMode={(m) => getSocket().emit('setCompanionMode', m)}
+              onChangePreferences={(p) => getSocket().emit('updatePreferences', p)}
+              onClose={() => setPrefsOpen(false)}
+            />
+          )}
+
           {mapOpen && (
             <div className="modal-backdrop" onClick={() => setMapOpen(false)}>
-              <div
-                className="glass-strong animate-in scroll-thin"
-                onClick={(e) => e.stopPropagation()}
-                style={{ width: 'min(580px, 95vw)', maxHeight: '84vh', borderRadius: 28, padding: 22, overflowY: 'auto' }}
-              >
+              <div className="glass-strong animate-in scroll-thin" onClick={(e) => e.stopPropagation()} style={{ width: 'min(580px, 95vw)', maxHeight: '84vh', borderRadius: 28, padding: 22, overflowY: 'auto' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-                  <div>
-                    <h2 style={{ margin: 0, fontSize: 22 }} className="font-serif">
-                      Shared Destinations 🗺️
-                    </h2>
-                    <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                      Walk together, follow your partner, or jump straight to any spot
-                    </div>
-                  </div>
-                  <button className="icon-chip" onClick={() => setMapOpen(false)}>
-                    <X size={16} />
-                  </button>
+                  <h2 style={{ margin: 0, fontSize: 22 }} className="font-serif">Explore Midnight Island 🗺️</h2>
+                  <button className="icon-chip" onClick={() => setMapOpen(false)}><X size={16} /></button>
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 10 }}>
                   {LOCATIONS.map((loc) => (
@@ -1509,171 +1676,100 @@ export default function App() {
         </>
       )}
 
-      {/* Join Partner modal (paste code/URL) */}
+      {/* Open existing permanent link modal */}
       {joinModalOpen && (
         <div className="modal-backdrop" onClick={() => setJoinModalOpen(false)}>
-          <div
-            className="glass-strong animate-in"
-            onClick={(e) => e.stopPropagation()}
-            style={{ width: 'min(420px, 94vw)', borderRadius: 28, padding: 26, textAlign: 'center' }}
-          >
+          <div className="glass-strong animate-in" onClick={(e) => e.stopPropagation()} style={{ width: 'min(420px, 94vw)', borderRadius: 28, padding: 26, textAlign: 'center' }}>
             <Users size={30} color="#ff6fa5" style={{ marginBottom: 8 }} />
-            <h2 style={{ margin: '0 0 6px', fontSize: 24 }} className="font-serif">
-              Join Your Partner ❤️
-            </h2>
+            <h2 style={{ margin: '0 0 6px', fontSize: 24 }} className="font-serif">Enter Our Island ❤️</h2>
             <p style={{ margin: '0 0 16px', fontSize: 13.5, color: 'var(--text-muted)' }}>
-              Paste the invite link or room code to enter your shared island.
+              Paste your permanent island link or code (e.g. LOVE1234).
             </p>
             <input
               className="field-input"
-              placeholder="e.g. LOVE1234 or full /join/... URL"
+              placeholder="e.g. LOVE1234 or /island/LOVE1234"
               value={joinInput}
               onChange={(e) => setJoinInput(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && joinInput.trim() && enterExistingRoom(joinInput, undefined, 'girlfriend', false)}
+              onKeyDown={(e) => e.key === 'Enter' && joinInput.trim() && enterExistingRoom(joinInput)}
               style={{ textAlign: 'center', fontWeight: 600 }}
             />
             {errorMsg && <div style={{ color: '#fda4af', fontSize: 13, marginTop: 10 }}>{errorMsg}</div>}
             <div style={{ display: 'flex', gap: 10, marginTop: 18 }}>
-              <button className="btn-ghost" style={{ flex: 1 }} onClick={() => setJoinModalOpen(false)}>
-                Cancel
-              </button>
-              <button
-                className="btn-primary"
-                style={{ flex: 1.5 }}
-                onClick={() => enterExistingRoom(joinInput, undefined, 'girlfriend', false)}
-                disabled={!joinInput.trim()}
-              >
-                Enter Our Island ✨
+              <button className="btn-ghost" style={{ flex: 1 }} onClick={() => setJoinModalOpen(false)}>Cancel</button>
+              <button className="btn-primary" style={{ flex: 1.5 }} onClick={() => enterExistingRoom(joinInput)} disabled={!joinInput.trim()}>
+                Enter Island ✨
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* Avatar Customizer */}
-      {customizerOpen && (
-        <AvatarCustomizer profile={profile} onChange={setProfile} onClose={() => setCustomizerOpen(false)} />
+      {/* Avatar Customizer (works for BF draft, GF draft, OR live avatar!) */}
+      {customizingTarget && (
+        <AvatarCustomizer
+          profile={customizerProfile}
+          onChange={handleCustomizerChange}
+          onClose={() => setCustomizingTarget(null)}
+        />
       )}
 
       {/* Settings */}
       {settingsOpen && (
         <div className="modal-backdrop" onClick={() => setSettingsOpen(false)}>
-          <div
-            className="glass-strong animate-in"
-            onClick={(e) => e.stopPropagation()}
-            style={{ width: 'min(420px, 94vw)', borderRadius: 28, padding: 24, display: 'flex', flexDirection: 'column', gap: 14 }}
-          >
+          <div className="glass-strong animate-in" onClick={(e) => e.stopPropagation()} style={{ width: 'min(420px, 94vw)', borderRadius: 28, padding: 24, display: 'flex', flexDirection: 'column', gap: 14 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h2 style={{ margin: 0, fontSize: 22 }} className="font-serif">
-                Settings ⚙️
-              </h2>
-              <button className="icon-chip" onClick={() => setSettingsOpen(false)}>
-                <X size={16} />
-              </button>
+              <h2 style={{ margin: 0, fontSize: 22 }} className="font-serif">Settings ⚙️</h2>
+              <button className="icon-chip" onClick={() => setSettingsOpen(false)}><X size={16} /></button>
             </div>
-
             <div>
-              <label style={{ fontSize: 12.5, color: 'var(--text-muted)', display: 'block', marginBottom: 6 }}>
-                Graphics Quality
-              </label>
+              <label style={{ fontSize: 12.5, color: 'var(--text-muted)', display: 'block', marginBottom: 6 }}>Graphics Quality</label>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6 }}>
                 {(['auto', 'high', 'medium', 'low'] as const).map((q) => (
-                  <button
-                    key={q}
-                    className={`icon-chip ${settings.quality === q ? 'active' : ''}`}
-                    style={{ textTransform: 'capitalize' }}
-                    onClick={() => setSettings((s) => ({ ...s, quality: q }))}
-                  >
+                  <button key={q} className={`icon-chip ${settings.quality === q ? 'active' : ''}`} style={{ textTransform: 'capitalize' }} onClick={() => setSettings((s) => ({ ...s, quality: q }))}>
                     {q}
                   </button>
                 ))}
               </div>
             </div>
-
             <div>
               <label style={{ fontSize: 12.5, color: 'var(--text-muted)', display: 'flex', justifyContent: 'space-between' }}>
-                <span>My Music Volume (Independent)</span>
-                <span>{Math.round(settings.musicVolume * 100)}%</span>
+                <span>Mini-Map</span>
+                <button className="icon-chip" style={{ fontSize: 11, padding: '2px 10px' }} onClick={() => setShowMiniMap((v) => !v)}>
+                  {showMiniMap ? 'Shown' : 'Hidden'}
+                </button>
               </label>
-              <input
-                type="range"
-                min={0}
-                max={1}
-                step={0.05}
-                value={settings.musicVolume}
-                onChange={(e) => setSettings((s) => ({ ...s, musicVolume: Number(e.target.value), muted: false }))}
-                style={{ width: '100%' }}
-              />
             </div>
-
             <div>
               <label style={{ fontSize: 12.5, color: 'var(--text-muted)', display: 'flex', justifyContent: 'space-between' }}>
-                <span>Sound Effects</span>
-                <span>{Math.round(settings.sfxVolume * 100)}%</span>
+                <span>My Music Volume</span><span>{Math.round(settings.musicVolume * 100)}%</span>
               </label>
-              <input
-                type="range"
-                min={0}
-                max={1}
-                step={0.05}
-                value={settings.sfxVolume}
-                onChange={(e) => setSettings((s) => ({ ...s, sfxVolume: Number(e.target.value) }))}
-                style={{ width: '100%' }}
-              />
+              <input type="range" min={0} max={1} step={0.05} value={settings.musicVolume} onChange={(e) => setSettings((s) => ({ ...s, musicVolume: Number(e.target.value), muted: false }))} style={{ width: '100%' }} />
             </div>
-
             <div>
               <label style={{ fontSize: 12.5, color: 'var(--text-muted)', display: 'flex', justifyContent: 'space-between' }}>
-                <span>Camera Sensitivity</span>
-                <span>{settings.cameraSensitivity.toFixed(1)}x</span>
+                <span>Sound Effects</span><span>{Math.round(settings.sfxVolume * 100)}%</span>
               </label>
-              <input
-                type="range"
-                min={0.4}
-                max={2.2}
-                step={0.1}
-                value={settings.cameraSensitivity}
-                onChange={(e) => setSettings((s) => ({ ...s, cameraSensitivity: Number(e.target.value) }))}
-                style={{ width: '100%' }}
-              />
+              <input type="range" min={0} max={1} step={0.05} value={settings.sfxVolume} onChange={(e) => setSettings((s) => ({ ...s, sfxVolume: Number(e.target.value) }))} style={{ width: '100%' }} />
             </div>
-
-            <button className="btn-primary" onClick={() => setSettingsOpen(false)}>
-              Done
-            </button>
+            <button className="btn-primary" onClick={() => setSettingsOpen(false)}>Done</button>
           </div>
         </div>
       )}
 
-      {/* Photo Booth Polaroid preview */}
+      {/* Photo Booth Polaroid Preview */}
       {photoPreviewUrl && (
         <div className="modal-backdrop" onClick={() => setPhotoPreviewUrl(null)}>
-          <div
-            className="glass-strong animate-in"
-            onClick={(e) => e.stopPropagation()}
-            style={{ width: 'min(580px, 94vw)', borderRadius: 26, padding: 20, textAlign: 'center' }}
-          >
-            <img
-              src={photoPreviewUrl}
-              alt="Midnight Island Polaroid"
-              style={{ width: '100%', borderRadius: 16, boxShadow: '0 12px 38px rgba(0,0,0,0.6)' }}
-            />
-            <div style={{ display: 'flex', gap: 10, justifyContent: 'center', marginTop: 14 }}>
-              <button
-                className="btn-primary"
-                onClick={() => {
-                  const a = document.createElement('a');
-                  a.href = photoPreviewUrl;
-                  a.download = `Midnight-Island-2027-${Date.now()}.png`;
-                  a.click();
-                }}
-              >
-                <Download size={15} style={{ verticalAlign: 'middle', marginRight: 6 }} />
-                Save Polaroid PNG
+          <div className="glass-strong animate-in" onClick={(e) => e.stopPropagation()} style={{ width: 'min(580px, 94vw)', borderRadius: 26, padding: 20, textAlign: 'center' }}>
+            <img src={photoPreviewUrl} alt="Midnight Island Polaroid" style={{ width: '100%', borderRadius: 16 }} />
+            <div style={{ display: 'flex', gap: 10, justifyContent: 'center', marginTop: 14, flexWrap: 'wrap' }}>
+              <button className="btn-gold" disabled={savingShotToMem} onClick={() => void handleSaveScreenshotToMemories()}>
+                <Heart size={15} style={{ verticalAlign: 'middle', marginRight: 6 }} />
+                {savingShotToMem ? 'Saving...' : 'Save to Memories Garden'}
               </button>
-              <button className="btn-ghost" onClick={() => setPhotoPreviewUrl(null)}>
-                Close
+              <button className="btn-primary" onClick={() => { const a = document.createElement('a'); a.href = photoPreviewUrl; a.download = `Midnight-Island-${Date.now()}.png`; a.click(); }}>
+                <Download size={15} style={{ verticalAlign: 'middle', marginRight: 6 }} /> Download PNG
               </button>
+              <button className="btn-ghost" onClick={() => setPhotoPreviewUrl(null)}>Close</button>
             </div>
           </div>
         </div>

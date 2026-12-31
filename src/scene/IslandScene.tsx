@@ -3,18 +3,28 @@ import * as THREE from 'three';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import {
   clampToIsland,
+  getCinemaWorldLayout,
+  getCoupleBedWorldPose,
   getNearestLocation,
   getTerrainHeight,
   HIDDEN_HEART_SPOTS,
 } from '../world/locations';
 import type {
   ActiveCoupleAction,
+  AnyActionType,
   AvatarProfile,
   CelebrationState,
+  CinemaPose,
+  CinemaState,
+  CompanionMode,
   CoupleActionAnchor,
   FollowLinkState,
   GraphicsSettings,
+  InteractionPreferences,
+  MemoryPhoto,
   MiniGameState,
+  PhotoMomentLighting,
+  PhotoMomentPose,
   PlayerState,
   PlayerTransform,
 } from '../types';
@@ -37,6 +47,9 @@ import {
 } from './IslandLocationsB';
 import { StylizedAvatar } from './Avatar';
 import { CelebrationFX } from './CelebrationFX';
+import { MemoriesGarden } from './MemoriesGarden';
+import { PrivateCinema } from './PrivateCinema';
+import { GiantCentralHeart, GrandWelcomeGate } from './WelcomeWorld';
 
 export interface SceneHandle {
   teleportTo: (x: number, z: number, ry?: number) => void;
@@ -52,20 +65,42 @@ interface IslandSceneProps {
   players: Array<PlayerState | null>;
   activeAction: ActiveCoupleAction | null;
   followLink: FollowLinkState;
+  companionMode: CompanionMode;
+  preferences: InteractionPreferences;
+  memories: MemoryPhoto[];
+  roomToken: string;
+  unreadNotesCount: number;
+  cinema: CinemaState;
+  cinemaSeated: boolean;
+  cinemaPose: CinemaPose;
+  photoMomentActive: boolean;
+  photoMomentPose: PhotoMomentPose;
+  photoMomentLighting: PhotoMomentLighting;
+  photoMomentZoom: number;
   celebration: CelebrationState;
   countdownTarget: number;
   serverOffsetMs: number;
   miniGame: MiniGameState | null;
   settings: GraphicsSettings;
-  cameraMode: 'follow' | 'photobooth' | 'celebration';
+  cameraMode: 'follow' | 'photobooth' | 'celebration' | 'cinema' | 'photomoment';
   joystickRef: MutableRefObject<{ x: number; y: number }>;
   jumpRequestRef: MutableRefObject<boolean>;
   sceneHandleRef: MutableRefObject<SceneHandle | null>;
   onMoveEmit: (t: PlayerTransform) => void;
+  onCompanionMoveEmit: (t: PlayerTransform) => void;
   onHoldHandsMove: (anchor: CoupleActionAnchor) => void;
   onLocationChange: (locId: string, locName: string, locIcon: string) => void;
   onCollectHeart: (index: number) => void;
   onPartnerProximity: (near: boolean) => void;
+  onOpenMemory: (photoId: string | null) => void;
+  onOpenLoveNotes: () => void;
+  onAiAutoHug: () => void;
+  onVideoElementReady?: (el: HTMLVideoElement | null) => void;
+  onVideoError?: (msg: string) => void;
+  onOpenCinemaPanel?: () => void;
+  onTapCentralHeart?: () => void;
+  boyfriendName: string;
+  girlfriendName: string;
 }
 
 function HiddenHearts({
@@ -131,6 +166,18 @@ function SceneInner({
   players,
   activeAction,
   followLink,
+  companionMode,
+  preferences,
+  memories,
+  roomToken,
+  unreadNotesCount,
+  cinema,
+  cinemaSeated,
+  cinemaPose,
+  photoMomentActive,
+  photoMomentPose,
+  photoMomentLighting,
+  photoMomentZoom,
   celebration,
   countdownTarget,
   serverOffsetMs,
@@ -141,20 +188,30 @@ function SceneInner({
   jumpRequestRef,
   sceneHandleRef,
   onMoveEmit,
+  onCompanionMoveEmit,
   onHoldHandsMove,
   onLocationChange,
   onCollectHeart,
   onPartnerProximity,
+  onOpenMemory,
+  onOpenLoveNotes,
+  onAiAutoHug,
+  onVideoElementReady,
+  onVideoError,
+  onOpenCinemaPanel,
+  onTapCentralHeart,
+  boyfriendName,
+  girlfriendName,
 }: IslandSceneProps) {
   const { camera, gl } = useThree();
 
-  const myPosRef = useRef(new THREE.Vector3(mySeat === 0 ? -1.4 : 1.4, getTerrainHeight(0, 6.5), 6.5));
+  const myPosRef = useRef(new THREE.Vector3(mySeat === 0 ? -1.1 : 1.1, getTerrainHeight(0, 24.5), 24.5));
   const myRyRef = useRef(Math.PI);
   const myVelYRef = useRef(0);
   const myGroundedRef = useRef(true);
   const myAnimRef = useRef<'idle' | 'walk' | 'run' | 'jump' | 'sit'>('idle');
 
-  const partnerPosRef = useRef(new THREE.Vector3(mySeat === 0 ? 1.4 : -1.4, getTerrainHeight(0, 6.5), 6.5));
+  const partnerPosRef = useRef(new THREE.Vector3(mySeat === 0 ? 1.1 : -1.1, getTerrainHeight(0, 24.5), 24.5));
   const partnerRyRef = useRef(Math.PI);
   const partnerTargetRef = useRef<PlayerTransform | null>(null);
 
@@ -164,6 +221,14 @@ function SceneInner({
   const pairAnchorRef = useRef<CoupleActionAnchor>({ x: 0, y: 0.9, z: 6.5, ry: Math.PI, moving: false, anim: 'idle' });
   const pairAnimRef = useRef<'idle' | 'walk' | 'run'>('idle');
   const lastPairEmitRef = useRef(0);
+  const aiAnimRef = useRef<'idle' | 'walk' | 'run' | 'sit'>('idle');
+  const aiActionRef = useRef<AnyActionType | null>(null);
+  const aiActionTimerRef = useRef(0);
+  const aiExploreIdxRef = useRef(0);
+  const aiExploreWaitRef = useRef(0);
+  const aiAffectionCooldownRef = useRef(26);
+  const aiGreetedRef = useRef(false);
+  const lastCompanionEmitRef = useRef(0);
 
   const camYawRef = useRef(0);
   const camPitchRef = useRef(0.32);
@@ -394,6 +459,15 @@ function SceneInner({
           z: a.z + rz * sign * 0.23,
           ry: a.ry,
         };
+      case 'sleep': {
+        const bed = getCoupleBedWorldPose();
+        return {
+          x: bed.x + bed.rightX * sign * 0.44,
+          y: bed.y,
+          z: bed.z + bed.rightZ * sign * 0.44,
+          ry: bed.ry,
+        };
+      }
       case 'sit':
         return {
           x: a.x + rx * sign * 0.4,
@@ -549,16 +623,152 @@ function SceneInner({
     } else {
       if (claspRef.current) claspRef.current.visible = false;
 
-      // Interpolate remote partner transform smoothly FIRST (independent device!)
-      if (partnerTargetRef.current) {
-        const pt = partnerTargetRef.current;
-        partnerPosRef.current.x = THREE.MathUtils.lerp(partnerPosRef.current.x, pt.x, smooth);
-        partnerPosRef.current.y = THREE.MathUtils.lerp(partnerPosRef.current.y, pt.y, smooth);
-        partnerPosRef.current.z = THREE.MathUtils.lerp(partnerPosRef.current.z, pt.z, smooth);
-        let diff = pt.ry - partnerRyRef.current;
-        while (diff > Math.PI) diff -= Math.PI * 2;
-        while (diff < -Math.PI) diff += Math.PI * 2;
-        partnerRyRef.current += diff * smooth;
+      // Interpolate remote partner transform smoothly (real player) OR run alive AI Companion (offline!)
+      if (partnerPlayerState?.online) {
+        aiActionRef.current = null;
+        aiGreetedRef.current = false;
+        if (partnerTargetRef.current) {
+          const pt = partnerTargetRef.current;
+          partnerPosRef.current.x = THREE.MathUtils.lerp(partnerPosRef.current.x, pt.x, smooth);
+          partnerPosRef.current.y = THREE.MathUtils.lerp(partnerPosRef.current.y, pt.y, smooth);
+          partnerPosRef.current.z = THREE.MathUtils.lerp(partnerPosRef.current.z, pt.z, smooth);
+          let diff = pt.ry - partnerRyRef.current;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          partnerRyRef.current += diff * smooth;
+        }
+      } else {
+        // ===== AUTONOMOUS ALIVE OFFLINE AI COMPANION =====
+        const spots = [
+          { x: 0, z: 22 }, // Beach
+          { x: 11, z: 17 }, // Memories Garden
+          { x: 0, z: 2.5 }, // Dance Floor
+          { x: -12, z: 16 }, // Bonfire
+          { x: 15, z: 7 }, // Heart Garden
+          { x: 0, z: -3.5 }, // Stage
+        ];
+        let targetX = partnerPosRef.current.x;
+        let targetZ = partnerPosRef.current.z;
+        let stopDist = 1.65;
+        let desiredIdleAnim: 'idle' | 'sit' = 'idle';
+
+        if (companionMode === 'follow') {
+          targetX = myPosRef.current.x;
+          targetZ = myPosRef.current.z;
+          stopDist = 1.75;
+        } else if (companionMode === 'walk') {
+          const rx = Math.cos(myRyRef.current);
+          const rz = -Math.sin(myRyRef.current);
+          targetX = myPosRef.current.x + rx * 1.3;
+          targetZ = myPosRef.current.z + rz * 1.3;
+          stopDist = 0.55;
+        } else if (companionMode === 'stay') {
+          stopDist = 999;
+        } else if (companionMode === 'explore') {
+          const spot = spots[aiExploreIdxRef.current % spots.length];
+          targetX = spot.x;
+          targetZ = spot.z;
+          stopDist = 1.4;
+          const sd = Math.hypot(targetX - partnerPosRef.current.x, targetZ - partnerPosRef.current.z);
+          if (sd <= stopDist + 0.3) {
+            aiExploreWaitRef.current += dt;
+            if (aiExploreWaitRef.current > 6) {
+              aiExploreWaitRef.current = 0;
+              aiExploreIdxRef.current = (aiExploreIdxRef.current + 1) % spots.length;
+            }
+          }
+        } else if (companionMode === 'relax') {
+          // Sit peacefully near the bonfire / beach spot
+          targetX = -9.6;
+          targetZ = 15.2;
+          stopDist = 1.1;
+          desiredIdleAnim = 'sit';
+        }
+
+        const dx = targetX - partnerPosRef.current.x;
+        const dz = targetZ - partnerPosRef.current.z;
+        const dist = Math.hypot(dx, dz);
+        const distToMe = Math.hypot(myPosRef.current.x - partnerPosRef.current.x, myPosRef.current.z - partnerPosRef.current.z);
+
+        // Update transient AI gesture timers (wave / spontaneous dance near dance floor)
+        if (aiActionTimerRef.current > 0) {
+          aiActionTimerRef.current -= dt;
+          if (aiActionTimerRef.current <= 0) aiActionRef.current = null;
+        }
+
+        if (dist > stopDist && companionMode !== 'stay') {
+          const speed = dist > 6.5 ? 6.8 : 4.2;
+          const nx = dx / dist;
+          const nz = dz / dist;
+          const nextP = clampToIsland(partnerPosRef.current.x + nx * speed * dt, partnerPosRef.current.z + nz * speed * dt);
+          partnerPosRef.current.x = nextP.x;
+          partnerPosRef.current.z = nextP.z;
+          partnerPosRef.current.y = THREE.MathUtils.lerp(partnerPosRef.current.y, getTerrainHeight(nextP.x, nextP.z), smooth);
+          const ang = Math.atan2(nx, nz);
+          let diff = ang - partnerRyRef.current;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          partnerRyRef.current += diff * Math.min(1, dt * 8);
+          aiAnimRef.current = dist > 6.5 ? 'run' : 'walk';
+        } else {
+          partnerPosRef.current.y = THREE.MathUtils.lerp(
+            partnerPosRef.current.y,
+            getTerrainHeight(partnerPosRef.current.x, partnerPosRef.current.z),
+            smooth
+          );
+          aiAnimRef.current = desiredIdleAnim;
+          // Look affectionately toward the online player when standing nearby
+          if (distToMe < 9) {
+            const lookAng = Math.atan2(
+              myPosRef.current.x - partnerPosRef.current.x,
+              myPosRef.current.z - partnerPosRef.current.z
+            );
+            let diff = lookAng - partnerRyRef.current;
+            while (diff > Math.PI) diff -= Math.PI * 2;
+            while (diff < -Math.PI) diff += Math.PI * 2;
+            partnerRyRef.current += diff * Math.min(1, dt * 4);
+          }
+
+          // Auto wave greeting when player first enters near companion
+          if (preferences.aiAutoGreet && !aiGreetedRef.current && distToMe < 6) {
+            aiGreetedRef.current = true;
+            aiActionRef.current = 'wave';
+            aiActionTimerRef.current = 3.2;
+          }
+
+          // Occasional spontaneous dancing when standing on the Dance Floor
+          const nearDanceFloor = Math.hypot(partnerPosRef.current.x, partnerPosRef.current.z - 2.5) < 4.5;
+          if (!aiActionRef.current && nearDanceFloor && Math.random() < dt * 0.16) {
+            aiActionRef.current = 'dance';
+            aiActionTimerRef.current = 5.5;
+          }
+
+          // Occasional sweet autonomous hug when player stands close & preference enabled
+          aiAffectionCooldownRef.current -= dt;
+          if (
+            preferences.aiAutoAffection &&
+            preferences.allowHug &&
+            !aiActionRef.current &&
+            aiAffectionCooldownRef.current <= 0 &&
+            distToMe < 3.4
+          ) {
+            aiAffectionCooldownRef.current = 38 + Math.random() * 25;
+            onAiAutoHug();
+          }
+        }
+
+        // Persist AI companion position ~2Hz so real partner spawns at EXACT spot on join!
+        const nowC = performance.now();
+        if (nowC - lastCompanionEmitRef.current > 500) {
+          lastCompanionEmitRef.current = nowC;
+          onCompanionMoveEmit({
+            x: Number(partnerPosRef.current.x.toFixed(2)),
+            y: Number(partnerPosRef.current.y.toFixed(2)),
+            z: Number(partnerPosRef.current.z.toFixed(2)),
+            ry: Number(partnerRyRef.current.toFixed(2)),
+            anim: aiAnimRef.current,
+          });
+        }
       }
 
       const amFollowing =
@@ -672,23 +882,76 @@ function SceneInner({
       onLocationChange(loc.id, loc.name, loc.icon);
     }
 
-    // Partner proximity indicator for pressing [E]
+    // Partner proximity indicator (works for BOTH real online partner AND offline AI companion!)
     const isNearPartner =
-      Boolean(partnerPlayerState?.online) &&
+      Boolean(partnerPlayerState) &&
       Math.hypot(
         myPosRef.current.x - partnerPosRef.current.x,
         myPosRef.current.z - partnerPosRef.current.z
-      ) < 4.5;
+      ) < 4.9;
     if (isNearPartner !== lastProxRef.current) {
       lastProxRef.current = isNearPartner;
       onPartnerProximity(isNearPartner);
+    }
+
+    // Special Photo Moment framing override (both characters side-by-side in pose!)
+    if (photoMomentActive) {
+      const midX = myPosRef.current.x;
+      const midY = getTerrainHeight(midX, myPosRef.current.z);
+      const midZ = myPosRef.current.z;
+      const sign = mySeat === 0 ? -1 : 1;
+      const sep = photoMomentPose === 'hug' || photoMomentPose === 'kiss' ? 0.24 : photoMomentPose === 'holdhands' ? 0.42 : 0.48;
+      myPosRef.current.set(midX + sign * sep, midY, midZ);
+      myRyRef.current = photoMomentPose === 'hug' || photoMomentPose === 'kiss' ? (mySeat === 0 ? Math.PI / 2 : -Math.PI / 2) : 0;
+      partnerPosRef.current.set(midX - sign * sep, midY, midZ);
+      partnerRyRef.current = photoMomentPose === 'hug' || photoMomentPose === 'kiss' ? (mySeat === 0 ? -Math.PI / 2 : Math.PI / 2) : 0;
+      if (myAvatarGroupRef.current) {
+        myAvatarGroupRef.current.position.copy(myPosRef.current);
+        myAvatarGroupRef.current.rotation.y = myRyRef.current;
+      }
+      if (partnerAvatarGroupRef.current) {
+        partnerAvatarGroupRef.current.position.copy(partnerPosRef.current);
+        partnerAvatarGroupRef.current.rotation.y = partnerRyRef.current;
+      }
+      const look = new THREE.Vector3(midX, midY + 1.35, midZ);
+      camera.position.lerp(new THREE.Vector3(midX, midY + 1.65, midZ + photoMomentZoom), 1 - Math.exp(-9 * dt));
+      camera.lookAt(look);
+      return;
+    }
+
+    // Special Private Cinema sofa seating override (never interrupts video playback!)
+    if (cinemaSeated && cinemaPose !== 'stand') {
+      const cLayout = getCinemaWorldLayout();
+      const sign = mySeat === 0 ? -1 : 1;
+      const gap = cinemaPose === 'cuddle' || cinemaPose === 'lean' ? 0.28 : 0.44;
+      myPosRef.current.set(cLayout.sofaX + sign * gap, cLayout.sofaY + 0.08, cLayout.sofaZ - 0.05);
+      myRyRef.current = cLayout.seatFacingRy;
+      partnerPosRef.current.set(cLayout.sofaX - sign * gap, cLayout.sofaY + 0.08, cLayout.sofaZ - 0.05);
+      partnerRyRef.current = cLayout.seatFacingRy;
+      if (myAvatarGroupRef.current) {
+        myAvatarGroupRef.current.position.copy(myPosRef.current);
+        myAvatarGroupRef.current.rotation.y = myRyRef.current;
+      }
+      if (partnerAvatarGroupRef.current) {
+        partnerAvatarGroupRef.current.position.copy(partnerPosRef.current);
+        partnerAvatarGroupRef.current.rotation.y = partnerRyRef.current;
+      }
+      const look = new THREE.Vector3(cLayout.screenX, cLayout.screenY - 0.35, cLayout.screenZ);
+      const desired = new THREE.Vector3(cLayout.sofaX + 0.2, cLayout.sofaY + 2.05, cLayout.sofaZ + 3.45);
+      camera.position.lerp(desired, 1 - Math.exp(-7 * dt));
+      camera.lookAt(look);
+      return;
     }
 
     // Camera modes
     const lookTarget = new THREE.Vector3(myPosRef.current.x, myPosRef.current.y + 1.55, myPosRef.current.z);
     let desiredCam = new THREE.Vector3();
 
-    if (cameraMode === 'photobooth') {
+    if (activeAction?.type === 'sleep') {
+      const bed = getCoupleBedWorldPose();
+      lookTarget.set(bed.x, bed.y + 0.15, bed.z);
+      desiredCam.set(bed.x + bed.rightX * 1.4 + 2.8, bed.y + 2.4, bed.z + bed.rightZ * 1.4 + 2.6);
+    } else if (cameraMode === 'photobooth') {
       desiredCam.set(10.6, getTerrainHeight(12, -18) + 2.35, -12.6);
       lookTarget.set(12, getTerrainHeight(12, -18) + 1.65, -18);
     } else if (cameraMode === 'celebration') {
@@ -758,9 +1021,48 @@ function SceneInner({
       />
       <DanceFloor celebrating={celebration.active} />
       <RomanticBeach />
-      <CoupleHouse />
+      <GrandWelcomeGate boyfriendName={boyfriendName} girlfriendName={girlfriendName} />
+      <GiantCentralHeart onTapHeart={() => onTapCentralHeart?.()} />
+      <CoupleHouse
+        onOpenMemories={() => onOpenMemory(null)}
+        onOpenLoveNotes={onOpenLoveNotes}
+        onOpenCinema={onOpenCinemaPanel}
+      />
       <BonfireArea />
       <HeartGarden />
+      <MemoriesGarden
+        memories={memories}
+        roomToken={roomToken}
+        unreadNotesCount={unreadNotesCount}
+        onOpenMemory={onOpenMemory}
+        onOpenLoveNotes={onOpenLoveNotes}
+      />
+      <PrivateCinema
+        cinema={cinema}
+        roomToken={roomToken}
+        serverOffsetMs={serverOffsetMs}
+        localVolume={settings.musicVolume}
+        localMuted={settings.muted}
+        onVideoElementReady={onVideoElementReady}
+        onVideoError={onVideoError}
+        onClickScreen={onOpenCinemaPanel}
+      />
+      {photoMomentActive && (
+        <pointLight
+          position={[myPosRef.current.x, myPosRef.current.y + 2.6, myPosRef.current.z + 2.4]}
+          color={
+            photoMomentLighting === 'golden'
+              ? '#ffd166'
+              : photoMomentLighting === 'neon'
+              ? '#ff6fa5'
+              : photoMomentLighting === 'starlight'
+              ? '#818cf8'
+              : '#e9d5ff'
+          }
+          intensity={14}
+          distance={12}
+        />
+      )}
       <LoveBridge />
       <PhotoBooth />
       <FerrisWheel />
@@ -780,41 +1082,84 @@ function SceneInner({
         <group ref={myAvatarGroupRef}>
           <StylizedAvatar
             profile={myProfile}
-            anim={activeAction?.type === 'holdhands' ? pairAnimRef.current : myAnimRef.current}
-            action={myActiveAction}
+            anim={
+              photoMomentActive
+                ? photoMomentPose === 'sit'
+                  ? 'sit'
+                  : 'idle'
+                : cinemaSeated && cinemaPose !== 'stand'
+                ? 'sit'
+                : activeAction?.type === 'holdhands'
+                ? pairAnimRef.current
+                : myAnimRef.current
+            }
+            action={
+              photoMomentActive
+                ? photoMomentPose
+                : cinemaSeated && cinemaPose !== 'stand'
+                ? cinemaPose === 'lean'
+                  ? 'cuddle'
+                  : cinemaPose
+                : myActiveAction
+            }
             actionRole={
               activeAction
                 ? activeAction.initiatorSeat === mySeat
                   ? 'initiator'
                   : 'responder'
-                : 'solo'
+                : mySeat === 0
+                ? 'initiator'
+                : 'responder'
             }
             online={true}
-            showNameTag={true}
+            showNameTag={!photoMomentActive}
           />
         </group>
       )}
 
-      {/* Remote partner avatar */}
+      {/* Partner avatar — ALWAYS present (real player when online, alive AI companion when offline!) */}
       {mode === 'play' && partnerPlayerState && (
         <group ref={partnerAvatarGroupRef}>
           <StylizedAvatar
             profile={partnerPlayerState.profile}
             anim={
-              activeAction?.type === 'holdhands'
+              photoMomentActive
+                ? photoMomentPose === 'sit'
+                  ? 'sit'
+                  : 'idle'
+                : cinemaSeated && cinemaPose !== 'stand'
+                ? 'sit'
+                : activeAction?.type === 'holdhands'
                 ? pairAnimRef.current
-                : partnerPlayerState.pos?.anim || 'idle'
+                : partnerPlayerState.online
+                ? partnerPlayerState.pos?.anim || 'idle'
+                : aiAnimRef.current
             }
-            action={partnerActiveAction}
+            action={
+              photoMomentActive
+                ? photoMomentPose
+                : cinemaSeated && cinemaPose !== 'stand'
+                ? cinemaPose === 'lean'
+                  ? 'cuddle'
+                  : cinemaPose
+                : activeAction
+                ? activeAction.type
+                : !partnerPlayerState.online && aiActionRef.current
+                ? aiActionRef.current
+                : partnerActiveAction
+            }
             actionRole={
               activeAction
                 ? activeAction.initiatorSeat === partnerSeat
                   ? 'initiator'
                   : 'responder'
-                : 'solo'
+                : partnerSeat === 0
+                ? 'initiator'
+                : 'responder'
             }
             online={partnerPlayerState.online}
-            showNameTag={true}
+            isAiCompanion={!partnerPlayerState.online}
+            showNameTag={!photoMomentActive}
           />
         </group>
       )}

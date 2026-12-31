@@ -41,6 +41,9 @@ class SoundEngine {
   private musicGain: GainNode | null = null;
   private sfxGain: GainNode | null = null;
   private loopTimer: number | null = null;
+  private rainSource: AudioBufferSourceNode | null = null;
+  private rainGain: GainNode | null = null;
+  private rainEnabled = false;
   private unlocked = false;
   private muted = false;
   private musicVol = 0.45;
@@ -94,6 +97,43 @@ class SoundEngine {
 
   setIntense(intense: boolean) {
     this.intenseMode = intense;
+  }
+
+  setRainAmbience(enabled: boolean) {
+    this.rainEnabled = enabled;
+    if (!this.ctx || !this.masterGain) return;
+    if (enabled) {
+      if (!this.rainSource) {
+        const bufferSize = this.ctx.sampleRate * 2;
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        let b0 = 0, b1 = 0, b2 = 0;
+        for (let i = 0; i < bufferSize; i++) {
+          const white = Math.random() * 2 - 1;
+          b0 = 0.997 * b0 + white * 0.029;
+          b1 = 0.985 * b1 + white * 0.032;
+          b2 = 0.95 * b2 + white * 0.048;
+          data[i] = (b0 + b1 + b2 + white * 0.14) * 0.3;
+        }
+        const src = this.ctx.createBufferSource();
+        src.buffer = buffer;
+        src.loop = true;
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = 1100;
+        const g = this.ctx.createGain();
+        g.gain.value = 0.0001;
+        src.connect(filter);
+        filter.connect(g);
+        g.connect(this.masterGain);
+        src.start();
+        this.rainSource = src;
+        this.rainGain = g;
+      }
+      this.rainGain?.gain.setTargetAtTime(this.muted ? 0 : 0.22 * this.sfxVol, this.ctx.currentTime, 0.35);
+    } else if (this.rainGain) {
+      this.rainGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.35);
+    }
   }
 
   syncMusicState(state: SharedMusicState, serverOffsetMs = 0) {
@@ -151,6 +191,13 @@ class SoundEngine {
   private applyVolumes() {
     if (this.audioEl) {
       this.audioEl.volume = this.muted ? 0 : this.musicVol;
+    }
+    if (this.rainGain && this.ctx) {
+      this.rainGain.gain.setTargetAtTime(
+        this.muted || !this.rainEnabled ? 0.0001 : 0.22 * this.sfxVol,
+        this.ctx.currentTime,
+        0.15
+      );
     }
     if (!this.ctx || !this.masterGain || !this.musicGain || !this.sfxGain) return;
     const now = this.ctx.currentTime;

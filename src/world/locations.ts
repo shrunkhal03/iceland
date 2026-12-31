@@ -47,13 +47,13 @@ export const LOCATIONS: LocationDef[] = [
   },
   {
     id: 'house',
-    name: 'Couple House',
-    shortName: 'Our House',
+    name: 'Our Love Gallery Home',
+    shortName: 'Love Home',
     icon: '🏡',
-    description: 'Cozy glass-and-timber cottage with warm fireplace light & comfy interior',
+    description: 'Modern glass house with Memory Room, Love Notes, Movie Room, Bedroom & Balcony Swing',
     x: -16,
     z: 3,
-    radius: 7.0,
+    radius: 7.4,
     color: '#fda4af',
     spawnX: -12,
     spawnZ: 6.5,
@@ -86,6 +86,34 @@ export const LOCATIONS: LocationDef[] = [
     spawnX: 11.5,
     spawnZ: 8,
     spawnRy: Math.PI * 0.5,
+  },
+  {
+    id: 'memories',
+    name: 'Our Memories Garden',
+    shortName: 'Memories',
+    icon: '📸',
+    description: 'Personal couple photo frames, hanging tree pictures & Love Notes board',
+    x: 11,
+    z: 17,
+    radius: 7.6,
+    color: '#fbbf24',
+    spawnX: 8.2,
+    spawnZ: 15.8,
+    spawnRy: -Math.PI * 0.72,
+  },
+  {
+    id: 'cinema',
+    name: 'Private Cinema',
+    shortName: 'Cinema',
+    icon: '🎬',
+    description: 'Outdoor starry movie night & cozy indoor private screening room',
+    x: -18,
+    z: -21,
+    radius: 7.6,
+    color: '#f472b6',
+    spawnX: -16.5,
+    spawnZ: -17.5,
+    spawnRy: Math.PI,
   },
   {
     id: 'bridge',
@@ -190,6 +218,8 @@ export function getTerrainHeight(x: number, z: number): number {
   h = lerpFlatten(h, 0.92, Math.hypot(x - -15, z - -11), 6.0, 9.2);
   h = lerpFlatten(h, 0.92, Math.hypot(x - 12, z - -18), 4.6, 7.6);
   h = lerpFlatten(h, 0.55, Math.hypot(x - 0, z - 22), 5.5, 10.0);
+  h = lerpFlatten(h, 0.88, Math.hypot(x - 11, z - 17), 5.8, 9.0);
+  h = lerpFlatten(h, 0.9, Math.hypot(x - -18, z - -21), 6.2, 9.6);
 
   // Arch of Love Bridge walkable deck overrides lagoon dip directly on the bridge centerline
   const bridgeDx = x - 17;
@@ -224,6 +254,53 @@ export function clampToIsland(x: number, z: number): { x: number; z: number } {
     return { x: x * scale, z: z * scale };
   }
   return { x, z };
+}
+
+export function getCinemaWorldLayout() {
+  const cx = -18;
+  const cz = -21;
+  const cy = getTerrainHeight(cx, cz);
+  const sofaZ = cz + 2.1;
+  const sofaSeatY = cy + 0.2;
+  const screenZ = cz - 3.6;
+  return {
+    cx,
+    cy,
+    cz,
+    sofaX: cx,
+    sofaY: sofaSeatY,
+    sofaZ,
+    screenX: cx,
+    screenY: cy + 2.9,
+    screenZ,
+    seatFacingRy: Math.PI, // face toward screen (-Z)
+  };
+}
+
+export function getCoupleBedWorldPose() {
+  const houseX = -16;
+  const houseZ = 3;
+  const houseRy = Math.PI * 0.42;
+  const houseY = getTerrainHeight(houseX, houseZ);
+
+  // Bed local center inside CoupleHouse: [-1.8, 0.38, -1.6]
+  const lx = -1.8;
+  const lz = -1.6;
+  const cos = Math.cos(houseRy);
+  const sin = Math.sin(houseRy);
+  const wx = houseX + lx * cos + lz * sin;
+  const wz = houseZ - lx * sin + lz * cos;
+  const mattressTopY = houseY + 0.38 + 0.58; // right on top of cozy bed blanket
+
+  // Bed head faces -local Z, feet toward +local Z
+  return {
+    x: wx,
+    y: mattressTopY,
+    z: wz,
+    ry: houseRy,
+    rightX: cos,
+    rightZ: -sin,
+  };
 }
 
 export const HIDDEN_HEART_SPOTS: Array<{ x: number; z: number; label: string }> = [

@@ -6,6 +6,7 @@ export type CoupleActionType =
   | 'hug'
   | 'kiss'
   | 'dance'
+  | 'sleep'
   | 'holdhands'
   | 'cuddle'
   | 'sit'
@@ -13,8 +14,93 @@ export type CoupleActionType =
   | 'piggyback'
   | 'fireworks';
 
-export type SoloActionType = 'wave' | 'blowkiss' | 'hearts';
+export type SoloActionType = 'wave' | 'blowkiss' | 'hearts' | 'popcorn';
 export type AnyActionType = CoupleActionType | SoloActionType;
+export type CompanionMode = 'follow' | 'walk' | 'stay' | 'explore' | 'relax';
+export type MemoryReactionType = 'heart' | 'love' | 'cute';
+export type MemoryCategory = 'firsts' | 'dates' | 'trips' | 'celebrations' | 'everyday';
+
+export const MEMORY_CATEGORIES: Array<{ id: MemoryCategory; label: string; emoji: string }> = [
+  { id: 'firsts', label: 'Firsts', emoji: '✨' },
+  { id: 'dates', label: 'Dates', emoji: '🌹' },
+  { id: 'trips', label: 'Trips', emoji: '✈️' },
+  { id: 'celebrations', label: 'Celebrations', emoji: '🎆' },
+  { id: 'everyday', label: 'Everyday', emoji: '💕' },
+];
+
+export type CinemaEnvironment = 'outdoor' | 'indoor';
+export type CinemaPose = 'sit' | 'lean' | 'cuddle' | 'holdhands' | 'popcorn' | 'stand';
+export type PhotoMomentLighting = 'moonlight' | 'golden' | 'neon' | 'starlight';
+export type PhotoMomentPose = 'hug' | 'holdhands' | 'sit' | 'dance' | 'kiss';
+
+export interface CinemaVideoItem {
+  id: string;
+  title: string;
+  kind: 'reel' | 'upload' | 'url';
+  url?: string;
+  durationSec?: number;
+}
+
+export interface CinemaState {
+  environment: CinemaEnvironment;
+  videoId: string;
+  title: string;
+  kind: 'reel' | 'upload' | 'url';
+  url?: string;
+  playing: boolean;
+  positionSec: number;
+  updatedAt: number;
+  lightsDimmed: boolean;
+  rainAmbience: boolean;
+  videos: CinemaVideoItem[];
+}
+
+export interface InteractionPreferences {
+  allowHug: boolean;
+  allowKiss: boolean;
+  allowDance: boolean;
+  allowSleep: boolean;
+  allowHoldHands: boolean;
+  allowCuddle: boolean;
+  allowSit: boolean;
+  aiAutoGreet: boolean;
+  aiAutoAffection: boolean;
+}
+
+export const DEFAULT_PREFERENCES: InteractionPreferences = {
+  allowHug: true,
+  allowKiss: true,
+  allowDance: true,
+  allowSleep: true,
+  allowHoldHands: true,
+  allowCuddle: true,
+  allowSit: true,
+  aiAutoGreet: true,
+  aiAutoAffection: true,
+};
+
+export interface MemoryPhoto {
+  id: string;
+  url: string;
+  title: string;
+  caption: string;
+  date: string;
+  category?: MemoryCategory;
+  uploadedBySeat: 0 | 1;
+  uploadedByName: string;
+  uploadedAt: number;
+  reactions: Record<MemoryReactionType, number[]>;
+}
+
+export interface LoveNote {
+  id: string;
+  authorSeat: 0 | 1;
+  authorName: string;
+  text: string;
+  createdAt: number;
+  readBy: number[];
+  reactions: Record<string, number[]>;
+}
 
 export interface AvatarProfile {
   name: string;
@@ -94,8 +180,11 @@ export interface RoomPublicInfo {
   girlfriendName: string;
   boyfriendOnline: boolean;
   girlfriendOnline: boolean;
+  couplePhotoUrl?: string;
   girlfriendProfile?: AvatarProfile;
   boyfriendProfile?: AvatarProfile;
+  memoriesCount?: number;
+  notesCount?: number;
   occupied: number;
   full: boolean;
 }
@@ -114,6 +203,7 @@ export interface ActiveCoupleAction {
   startedAt: number;
   endsAt: number;
   initiatorSeat: 0 | 1;
+  isAiPartner?: boolean;
   anchor: CoupleActionAnchor;
 }
 
@@ -272,12 +362,24 @@ export const COUPLE_ACTION_META: Record<
   hug: { label: 'Hug', emoji: '🤗', durationMs: 7000, color: '#ff7aa8', desc: 'Wrap each other in a warm embrace' },
   kiss: { label: 'Kiss', emoji: '💋', durationMs: 5500, color: '#ff4d6d', desc: 'Share a sweet midnight kiss' },
   dance: { label: 'Dance', emoji: '💃', durationMs: 14000, color: '#a855f7', desc: 'Dance together under the stars' },
-  holdhands: { label: 'Hold Hands', emoji: '🫶', durationMs: 15000, color: '#f472b6', desc: 'Stand close and hold hands' },
-  cuddle: { label: 'Cuddle', emoji: '❤️', durationMs: 10000, color: '#fb7185', desc: 'Snuggle close together' },
-  sit: { label: 'Sit Together', emoji: '🪑', durationMs: 18000, color: '#60a5fa', desc: 'Sit side by side and relax' },
+  sleep: { label: 'Sleep Together', emoji: '🥰', durationMs: 60 * 60 * 1000, color: '#818cf8', desc: 'Lie down peacefully side-by-side in bed' },
+  holdhands: { label: 'Hold Hands', emoji: '🫶', durationMs: 60 * 60 * 1000, color: '#f472b6', desc: 'Hold hands and walk together' },
+  cuddle: { label: 'Cuddle', emoji: '🫂', durationMs: 14000, color: '#fb7185', desc: 'Snuggle close together' },
+  sit: { label: 'Sit Together', emoji: '🪑', durationMs: 60 * 60 * 1000, color: '#60a5fa', desc: 'Sit side by side and relax' },
   spin: { label: 'Spin Together', emoji: '💫', durationMs: 7500, color: '#facc15', desc: 'Twirl together in a shower of sparkles' },
-  piggyback: { label: 'Piggyback', emoji: '🥰', durationMs: 10000, color: '#fb923c', desc: 'Jump on for a playful piggyback ride' },
+  piggyback: { label: 'Piggyback', emoji: '🎉', durationMs: 10000, color: '#fb923c', desc: 'Jump on for a playful piggyback ride' },
   fireworks: { label: 'Fireworks', emoji: '🎆', durationMs: 9500, color: '#38bdf8', desc: 'Watch a private skyburst arm-in-arm' },
+};
+
+export const COMPANION_MODE_META: Record<
+  CompanionMode,
+  { label: string; emoji: string; desc: string }
+> = {
+  follow: { label: 'Follow Me', emoji: '👣', desc: 'Your partner follows closely wherever you go' },
+  walk: { label: 'Walk Together', emoji: '🚶', desc: 'Walks peacefully right beside you' },
+  stay: { label: 'Stay Here', emoji: '🧍', desc: 'Stays nearby and watches you lovingly' },
+  explore: { label: 'Explore Together', emoji: '🗺️', desc: 'Wanders around scenic island spots' },
+  relax: { label: 'Relax Together', emoji: '🌙', desc: 'Rests & sits comfortably near the bonfire or beach' },
 };
 
 export const SOLO_ACTION_META: Record<
@@ -287,4 +389,5 @@ export const SOLO_ACTION_META: Record<
   wave: { label: 'Wave', emoji: '👋', durationMs: 3200, color: '#38bdf8' },
   blowkiss: { label: 'Blow Kiss', emoji: '😘', durationMs: 3000, color: '#ff6fa5' },
   hearts: { label: 'Send Hearts', emoji: '💕', durationMs: 3200, color: '#ff4d6d' },
+  popcorn: { label: 'Eat Popcorn', emoji: '🍿', durationMs: 5000, color: '#ffd166' },
 };

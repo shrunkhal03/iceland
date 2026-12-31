@@ -340,48 +340,123 @@ export function RomanticBeach() {
   );
 }
 
-export function CoupleHouse() {
+export function CoupleHouse({
+  onOpenMemories,
+  onOpenLoveNotes,
+  onOpenCinema,
+}: {
+  onOpenMemories?: () => void;
+  onOpenLoveNotes?: () => void;
+  onOpenCinema?: () => void;
+} = {}) {
   const y = getTerrainHeight(-16, 3);
   const woodTex = useMemo(() => createWoodTexture('#6b4436', '#45281e'), []);
+  const swingRef = useRef<THREE.Group>(null);
 
   useEffect(() => () => woodTex.dispose(), [woodTex]);
 
+  useFrame((state) => {
+    if (swingRef.current) {
+      swingRef.current.rotation.x = Math.sin(state.clock.elapsedTime * 1.15) * 0.14;
+    }
+  });
+
   return (
     <group position={[-16, y, 3]} rotation={[0, Math.PI * 0.42, 0]}>
-      {/* Wooden porch deck */}
+      {/* Modern marble & timber deck */}
       <mesh position={[0, 0.18, 0]} receiveShadow castShadow>
-        <boxGeometry args={[8.4, 0.36, 7.2]} />
-        <meshStandardMaterial map={woodTex} roughness={0.7} />
+        <boxGeometry args={[9.2, 0.36, 7.6]} />
+        <meshStandardMaterial map={woodTex} roughness={0.62} />
       </mesh>
-      {/* Back & side cozy walls (open front for full walkable view!) */}
+      {/* Back & side architectural walls */}
       <mesh position={[0, 2.35, -3.1]} castShadow receiveShadow>
-        <boxGeometry args={[7.4, 4.0, 0.3]} />
-        <meshStandardMaterial color="#3c264a" roughness={0.75} />
+        <boxGeometry args={[8.0, 4.0, 0.3]} />
+        <meshStandardMaterial color="#322042" roughness={0.65} />
       </mesh>
-      <mesh position={[-3.55, 2.35, 0]} castShadow receiveShadow>
+      <mesh position={[-3.85, 2.35, 0]} castShadow receiveShadow>
         <boxGeometry args={[0.3, 4.0, 6.2]} />
-        <meshStandardMaterial color="#4a2e59" roughness={0.75} />
+        <meshStandardMaterial color="#3c264f" roughness={0.65} />
       </mesh>
-      <mesh position={[3.55, 2.35, 0]} castShadow receiveShadow>
+      <mesh position={[3.85, 2.35, 0]} castShadow receiveShadow>
         <boxGeometry args={[0.3, 4.0, 6.2]} />
-        <meshStandardMaterial color="#4a2e59" roughness={0.75} />
+        <meshStandardMaterial color="#3c264f" roughness={0.65} />
+      </mesh>
+
+      {/* Modern glass side accent panels */}
+      <mesh position={[-3.7, 2.2, 1.4]}>
+        <boxGeometry args={[0.08, 2.8, 2.6]} />
+        <meshPhysicalMaterial color="#a5f3fc" transparent opacity={0.32} roughness={0.05} metalness={0.15} />
       </mesh>
 
       {/* Big glowing heart-framed window on back wall */}
       <mesh position={[0, 2.5, -2.92]}>
-        <boxGeometry args={[3.2, 1.9, 0.12]} />
-        <meshStandardMaterial color="#ffe4f2" emissive="#ffb3d1" emissiveIntensity={1.2} />
+        <boxGeometry args={[3.4, 1.9, 0.12]} />
+        <meshStandardMaterial color="#ffe4f2" emissive="#ffb3d1" emissiveIntensity={1.1} />
       </mesh>
 
-      {/* Pitched cozy roof with fairy light trim */}
-      <mesh position={[0, 5.15, 0]} rotation={[0, Math.PI / 4, 0]} castShadow>
-        <coneGeometry args={[6.4, 2.6, 4]} />
-        <meshStandardMaterial color="#27173d" roughness={0.65} />
+      {/* Modern Flat Upper Terrace / Ocean-View Balcony */}
+      <mesh position={[0, 4.42, 0]} receiveShadow castShadow>
+        <boxGeometry args={[9.2, 0.24, 7.6]} />
+        <meshStandardMaterial color="#27173d" roughness={0.55} />
       </mesh>
-      <mesh position={[0, 4.35, 3.15]}>
-        <boxGeometry args={[7.6, 0.14, 0.14]} />
+      <mesh position={[0, 4.45, 3.82]}>
+        <boxGeometry args={[9.2, 0.14, 0.14]} />
         <meshStandardMaterial color="#ffd166" emissive="#ffd166" emissiveIntensity={2.2} />
       </mesh>
+      {/* Glass Balcony Railing */}
+      <mesh position={[0, 4.95, 3.65]}>
+        <boxGeometry args={[8.8, 0.85, 0.08]} />
+        <meshPhysicalMaterial color="#e0f2fe" transparent opacity={0.28} roughness={0.08} />
+      </mesh>
+
+      {/* BALCONY: Two-Person Romantic Swinging Swing & Telescope! */}
+      <group position={[-1.9, 4.55, 0.8]}>
+        {[-1.2, 1.2].map((px, i) => (
+          <mesh key={i} position={[px, 1.15, 0]}>
+            <cylinderGeometry args={[0.07, 0.09, 2.3, 8]} />
+            <meshStandardMaterial color="#ffd166" metalness={0.7} roughness={0.25} />
+          </mesh>
+        ))}
+        <mesh position={[0, 2.3, 0]} rotation={[0, 0, Math.PI / 2]}>
+          <cylinderGeometry args={[0.07, 0.07, 2.5, 8]} />
+          <meshStandardMaterial color="#ffd166" metalness={0.7} roughness={0.25} />
+        </mesh>
+        <group ref={swingRef} position={[0, 2.25, 0]}>
+          {[-0.85, 0.85].map((rx, i) => (
+            <mesh key={i} position={[rx, -0.82, 0]}>
+              <cylinderGeometry args={[0.02, 0.02, 1.65, 5]} />
+              <meshBasicMaterial color="#fde68a" />
+            </mesh>
+          ))}
+          <mesh position={[0, -1.65, 0]}>
+            <boxGeometry args={[1.85, 0.12, 0.65]} />
+            <meshStandardMaterial color="#ff6fa5" roughness={0.75} />
+          </mesh>
+        </group>
+      </group>
+      {/* Balcony Brass Telescope */}
+      <group position={[2.4, 4.55, 1.9]} rotation={[0, -0.4, 0]}>
+        <mesh position={[0, 0.72, 0]}>
+          <cylinderGeometry args={[0.04, 0.07, 1.45, 8]} />
+          <meshStandardMaterial color="#3c2640" />
+        </mesh>
+        <mesh position={[0, 1.5, -0.15]} rotation={[1.05, 0, 0]}>
+          <cylinderGeometry args={[0.12, 0.18, 1.4, 12]} />
+          <meshStandardMaterial color="#ffd166" metalness={0.85} roughness={0.2} />
+        </mesh>
+      </group>
+
+      {/* Small Romantic Entrance Fountain beside Porch */}
+      <group position={[5.6, 0.0, 2.4]}>
+        <mesh position={[0, 0.25, 0]}>
+          <cylinderGeometry args={[0.95, 1.1, 0.5, 18]} />
+          <meshStandardMaterial color="#352554" roughness={0.45} />
+        </mesh>
+        <mesh position={[0, 0.52, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <circleGeometry args={[0.82, 20]} />
+          <meshStandardMaterial color="#38bdf8" emissive="#67e8f9" emissiveIntensity={0.9} />
+        </mesh>
+      </group>
 
       {/* Heart rug inside */}
       <mesh position={[0, 0.38, 0.3]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
@@ -389,7 +464,42 @@ export function CoupleHouse() {
         <meshStandardMaterial color="#c94b7d" roughness={0.95} />
       </mesh>
 
-      {/* Cozy couple bed */}
+      {/* MEMORY ROOM Interactive Wall Frame (click to open Memories Gallery!) */}
+      <mesh
+        position={[-3.68, 2.25, -1.2]}
+        rotation={[0, Math.PI / 2, 0]}
+        onClick={(e) => { e.stopPropagation(); onOpenMemories?.(); }}
+        onPointerOver={() => { document.body.style.cursor = 'pointer'; }}
+        onPointerOut={() => { document.body.style.cursor = 'auto'; }}
+      >
+        <boxGeometry args={[1.55, 1.15, 0.1]} />
+        <meshStandardMaterial color="#ffd166" emissive="#ff6fa5" emissiveIntensity={0.65} />
+      </mesh>
+
+      {/* LOVE NOTES ROOM Interactive Wall Board (click to open Love Notes!) */}
+      <mesh
+        position={[3.68, 2.25, -1.2]}
+        rotation={[0, -Math.PI / 2, 0]}
+        onClick={(e) => { e.stopPropagation(); onOpenLoveNotes?.(); }}
+        onPointerOver={() => { document.body.style.cursor = 'pointer'; }}
+        onPointerOut={() => { document.body.style.cursor = 'auto'; }}
+      >
+        <boxGeometry args={[1.55, 1.15, 0.1]} />
+        <meshStandardMaterial color="#f9a8d4" emissive="#ff4d6d" emissiveIntensity={0.75} />
+      </mesh>
+
+      {/* MOVIE ROOM Interactive Screen Portal */}
+      <mesh
+        position={[2.1, 2.2, -2.92]}
+        onClick={(e) => { e.stopPropagation(); onOpenCinema?.(); }}
+        onPointerOver={() => { document.body.style.cursor = 'pointer'; }}
+        onPointerOut={() => { document.body.style.cursor = 'auto'; }}
+      >
+        <boxGeometry args={[1.45, 0.9, 0.08]} />
+        <meshStandardMaterial color="#1f113d" emissive="#818cf8" emissiveIntensity={1.1} />
+      </mesh>
+
+      {/* Cozy couple bed (BEDROOM) */}
       <group position={[-1.8, 0.38, -1.6]}>
         <mesh position={[0, 0.32, 0]} castShadow>
           <boxGeometry args={[2.6, 0.52, 2.2]} />
@@ -426,10 +536,10 @@ export function CoupleHouse() {
         <sphereGeometry args={[0.35, 16, 14]} />
         <meshStandardMaterial color="#fff3d1" emissive="#ffd166" emissiveIntensity={2.2} />
       </mesh>
-      <pointLight position={[0, 3.2, 0.5]} color="#ffbe82" intensity={12} distance={15} decay={1.7} />
+      <pointLight position={[0, 3.2, 0.5]} color="#ffbe82" intensity={12} distance={16} decay={1.7} />
 
       {/* Warm porch lamps */}
-      {[-3.2, 3.2].map((lx, i) => (
+      {[-3.6, 3.6].map((lx, i) => (
         <mesh key={i} position={[lx, 2.5, 3.15]}>
           <sphereGeometry args={[0.18, 10, 10]} />
           <meshStandardMaterial color="#fff" emissive="#ffd166" emissiveIntensity={2.4} />
