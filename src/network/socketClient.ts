@@ -95,39 +95,6 @@ export async function uploadCouplePhoto(
   }
 }
 
-// High-quality client-side image compression before uploading (preserves crispness & cuts mobile upload size!)
-export async function compressImageFile(file: File, maxDim = 1600, quality = 0.86): Promise<Blob> {
-  return new Promise((resolve) => {
-    const img = new Image();
-    const objUrl = URL.createObjectURL(file);
-    img.onload = () => {
-      URL.revokeObjectURL(objUrl);
-      let { width, height } = img;
-      if (width > maxDim || height > maxDim) {
-        const scale = maxDim / Math.max(width, height);
-        width = Math.round(width * scale);
-        height = Math.round(height * scale);
-      }
-      const canvas = document.createElement('canvas');
-      canvas.width = width;
-      canvas.height = height;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return resolve(file);
-      ctx.drawImage(img, 0, 0, width, height);
-      canvas.toBlob(
-        (blob) => resolve(blob || file),
-        file.type === 'image/png' ? 'image/webp' : 'image/jpeg',
-        quality
-      );
-    };
-    img.onerror = () => {
-      URL.revokeObjectURL(objUrl);
-      resolve(file);
-    };
-    img.src = objUrl;
-  });
-}
-
 export async function uploadCinemaVideo(
   roomId: string,
   token: string,
@@ -153,6 +120,7 @@ export async function uploadCinemaVideo(
   }
 }
 
+// Preserves original file bytes, full resolution, aspect ratio and MIME type (NO canvas resize or lossy re-compression!)
 export async function uploadMemoryPhoto(
   roomId: string,
   token: string,
@@ -160,9 +128,8 @@ export async function uploadMemoryPhoto(
   meta: { title: string; caption: string; date: string; category?: MemoryCategory; fileName?: string }
 ): Promise<{ memory?: MemoryPhoto; error?: string }> {
   try {
-    const payload = file instanceof File ? await compressImageFile(file) : file;
     const params = new URLSearchParams({
-      name: meta.fileName || (file instanceof File ? file.name : 'memory.jpg'),
+      name: meta.fileName || (file instanceof File ? file.name : 'memory.png'),
       title: meta.title,
       caption: meta.caption,
       date: meta.date,
@@ -173,15 +140,15 @@ export async function uploadMemoryPhoto(
       {
         method: 'POST',
         headers: {
-          'Content-Type': payload.type || 'image/jpeg',
+          'Content-Type': file.type || 'application/octet-stream',
           'x-island-token': token,
         },
-        body: payload,
+        body: file,
       }
     );
     return (await res.json()) as { memory?: MemoryPhoto; error?: string };
   } catch {
-    return { error: 'Memory upload failed. Please try a smaller image.' };
+    return { error: 'Memory upload failed. Please try a file under 25 MB.' };
   }
 }
 

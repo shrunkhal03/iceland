@@ -620,6 +620,25 @@ app.get('/api/rooms/:id/media/:filename', (req, res) => {
   const fullPath = path.join(UPLOADS_DIR, safeFile);
   if (!fs.existsSync(fullPath)) return res.status(404).end();
 
+  // Immutable caching prevents redundant downloads of full-resolution photos
+  res.setHeader('Cache-Control', 'private, max-age=31536000, immutable');
+
+  const ext = path.extname(safeFile).toLowerCase();
+  const mimeMap = {
+    '.jpg': 'image/jpeg',
+    '.jpeg': 'image/jpeg',
+    '.png': 'image/png',
+    '.webp': 'image/webp',
+    '.gif': 'image/gif',
+    '.mp4': 'video/mp4',
+    '.webm': 'video/webm',
+    '.mov': 'video/quicktime',
+    '.ogg': 'video/ogg',
+  };
+  if (mimeMap[ext]) {
+    res.setHeader('Content-Type', mimeMap[ext]);
+  }
+
   // HTTP Range support for smooth MP4/WebM seeking on desktop, Android & iPhone Safari!
   const range = req.headers.range;
   if (range && /\.(mp4|webm|mov|m4v|ogg)$/i.test(safeFile)) {
@@ -629,9 +648,7 @@ app.get('/api/rooms/:id/media/:filename', (req, res) => {
     const start = parseInt(parts[0], 10);
     const end = parts[1] ? parseInt(parts[1], 10) : total - 1;
     const chunkSize = end - start + 1;
-    const ext = path.extname(safeFile).toLowerCase();
-    const mime =
-      ext === '.webm' ? 'video/webm' : ext === '.ogg' ? 'video/ogg' : 'video/mp4';
+    const mime = mimeMap[ext] || 'video/mp4';
     res.writeHead(206, {
       'Content-Range': `bytes ${start}-${end}/${total}`,
       'Accept-Ranges': 'bytes',
@@ -645,12 +662,22 @@ app.get('/api/rooms/:id/media/:filename', (req, res) => {
   res.sendFile(fullPath);
 });
 
-// Upload couple profile photo shown on invite card
+function resolveImageExt(contentType, rawName) {
+  const ct = String(contentType || '').toLowerCase();
+  if (ct.includes('image/png')) return '.png';
+  if (ct.includes('image/webp')) return '.webp';
+  if (ct.includes('image/gif')) return '.gif';
+  if (ct.includes('image/jpeg') || ct.includes('image/jpg')) return '.jpg';
+  const m = String(rawName || '').match(/\.(jpg|jpeg|png|webp|gif)$/i);
+  return m ? m[0].toLowerCase() : '.jpg';
+}
+
+// Upload couple profile photo shown on invite card (lossless full resolution, up to 25 MB)
 app.post(
   '/api/rooms/:id/couple-photo',
   express.raw({
     type: ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/gif', 'application/octet-stream'],
-    limit: '10mb',
+    limit: '25mb',
   }),
   (req, res) => {
     const id = sanitizeRoomId(req.params.id);
@@ -661,8 +688,7 @@ app.post(
       return res.status(400).json({ error: 'Invalid image file.' });
     }
     const rawName = cleanStr(req.query.name || 'couple.jpg', 80);
-    const extMatch = rawName.match(/\.(jpg|jpeg|png|webp|gif)$/i);
-    const ext = extMatch ? extMatch[0].toLowerCase() : '.jpg';
+    const ext = resolveImageExt(req.headers['content-type'], rawName);
     const filename = `${id}-profile-${crypto.randomBytes(5).toString('hex')}${ext}`;
     fs.writeFileSync(path.join(UPLOADS_DIR, filename), req.body);
     r.couplePhotoUrl = `/api/rooms/${id}/media/${filename}`;
@@ -672,12 +698,12 @@ app.post(
   }
 );
 
-// Upload a photo to Our Memories Garden
+// Upload a photo to Our Memories Garden (lossless original bytes preserved, up to 25 MB)
 app.post(
   '/api/rooms/:id/memories',
   express.raw({
     type: ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/gif', 'application/octet-stream'],
-    limit: '10mb',
+    limit: '25mb',
   }),
   (req, res) => {
     const id = sanitizeRoomId(req.params.id);
@@ -689,8 +715,7 @@ app.post(
       return res.status(400).json({ error: 'Please select a valid image file.' });
     }
     const rawName = cleanStr(req.query.name || 'memory.jpg', 80);
-    const extMatch = rawName.match(/\.(jpg|jpeg|png|webp|gif)$/i);
-    const ext = extMatch ? extMatch[0].toLowerCase() : '.jpg';
+    const ext = resolveImageExt(req.headers['content-type'], rawName);
     const filename = `${id}-mem-${crypto.randomBytes(6).toString('hex')}${ext}`;
     fs.writeFileSync(path.join(UPLOADS_DIR, filename), req.body);
 

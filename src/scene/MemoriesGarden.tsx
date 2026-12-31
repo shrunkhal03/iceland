@@ -1,9 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { useFrame } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import { getTerrainHeight } from '../world/locations';
 import type { MemoryPhoto } from '../types';
 import { resolveMediaUrl } from '../network/socketClient';
+
+// Shared ref-counted texture cache (no duplicate GPU image loads or memory bloat!)
+const memoryTextureCache = new Map<string, { tex: THREE.Texture; refs: number; aspect: number }>();
+const sharedLoader = new THREE.TextureLoader();
+sharedLoader.setCrossOrigin('anonymous');
 
 interface MemoriesGardenProps {
   memories: MemoryPhoto[];
@@ -143,7 +148,8 @@ function PhotoFrameMesh({
   style?: 'stand' | 'wall' | 'heart' | 'hanging';
   onClick: () => void;
 }) {
-  const [loadedTex, setLoadedTex] = useState<THREE.Texture | null>(null);
+  const { gl } = useThree();
+  const [loadedData, setLoadedData] = useState<{ tex: THREE.Texture; aspect: number } | null>(null);
   const placeholderTex = useMemo(
     () => createPlaceholderTexture(memory ? memory.title.slice(0, 14) : 'Add Photo', style === 'heart' ? '#ff4d6d' : '#ffd166'),
     [memory?.title, style]
@@ -151,37 +157,78 @@ function PhotoFrameMesh({
 
   useEffect(() => {
     if (!memory?.url) {
-      setLoadedTex(null);
+      setLoadedData(null);
       return;
     }
-    let cancelled = false;
     const url = resolveMediaUrl(memory.url, roomToken);
-    const loader = new THREE.TextureLoader();
-    loader.setCrossOrigin('anonymous');
-    loader.load(
+    const cached = memoryTextureCache.get(url);
+    if (cached) {
+      cached.refs++;
+      setLoadedData({ tex: cached.tex, aspect: cached.aspect });
+      return () => {
+        cached.refs--;
+        if (cached.refs <= 0) {
+          cached.tex.dispose();
+          memoryTextureCache.delete(url);
+        }
+      };
+    }
+
+    let cancelled = false;
+    sharedLoader.load(
       url,
       (tex) => {
         if (cancelled) {
           tex.dispose();
           return;
         }
+        // Preserve full sharpness at grazing angles & preserve exact natural aspect ratio
         tex.colorSpace = THREE.SRGBColorSpace;
-        setLoadedTex(tex);
+        tex.generateMipmaps = true;
+        tex.minFilter = THREE.LinearMipmapLinearFilter;
+        tex.magFilter = THREE.LinearFilter;
+        tex.anisotropy = Math.min(8, gl.capabilities.getMaxAnisotropy());
+        tex.needsUpdate = true;
+
+        const img = tex.image as HTMLImageElement | undefined;
+        const aspect =
+          img && img.naturalWidth > 0 && img.naturalHeight > 0
+            ? img.naturalWidth / img.naturalHeight
+            : size[0] / size[1];
+
+        memoryTextureCache.set(url, { tex, refs: 1, aspect });
+        setLoadedData({ tex, aspect });
       },
       undefined,
       () => {
-        if (!cancelled) setLoadedTex(null);
+        if (!cancelled) setLoadedData(null);
       }
     );
+
     return () => {
       cancelled = true;
+      const entry = memoryTextureCache.get(url);
+      if (entry) {
+        entry.refs--;
+        if (entry.refs <= 0) {
+          entry.tex.dispose();
+          memoryTextureCache.delete(url);
+        }
+      }
     };
-  }, [memory?.url, roomToken]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [memory?.url, roomToken, gl]);
 
   useEffect(() => () => placeholderTex.dispose(), [placeholderTex]);
 
-  const activeTex = loadedTex || placeholderTex;
-  const [w, h] = size;
+  const activeTex = loadedData?.tex || placeholderTex;
+  // Fit photo inside frame backing using its exact natural aspect ratio (never stretches faces!)
+  const maxW = size[0];
+  const maxH = size[1];
+  const natAspect = loadedData?.aspect || maxW / maxH;
+  const frameAspect = maxW / maxH;
+  const w = natAspect >= frameAspect ? maxW : maxH * natAspect;
+  const h = natAspect >= frameAspect ? maxW / natAspect : maxH;
   const frameColor = style === 'heart' ? '#ff6fa5' : style === 'hanging' ? '#ffd166' : '#6c4435';
 
   return (

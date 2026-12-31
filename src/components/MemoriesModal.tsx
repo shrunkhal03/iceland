@@ -112,7 +112,7 @@ export function MemoriesModal({ roomId, roomToken, mySeat, memories, initialPhot
   const handleFiles = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
     setUploading(true);
-    setStatusMsg(`Optimizing & uploading ${files.length} photo(s)...`);
+    setStatusMsg(`Uploading ${files.length} original-quality photo(s)...`);
     let count = 0;
     for (const file of Array.from(files)) {
       const res = await uploadMemoryPhoto(roomId, roomToken, file, {
@@ -265,6 +265,7 @@ export function MemoriesModal({ roomId, roomToken, mySeat, memories, initialPhot
               <img
                 src={resolveMediaUrl(selected.url, roomToken)}
                 alt={selected.title}
+                decoding="async"
                 style={{
                   maxWidth: '100%',
                   maxHeight: '52vh',
@@ -422,7 +423,7 @@ export function MemoriesModal({ roomId, roomToken, mySeat, memories, initialPhot
                   return (
                     <button key={m.id} onClick={() => setSelectedId(m.id)} className="glass" style={{ borderRadius: 16, padding: 0, overflow: 'hidden', textAlign: 'left' }}>
                       <div style={{ width: '100%', aspectRatio: '1 / 1', background: '#120b28', overflow: 'hidden' }}>
-                        <img src={resolveMediaUrl(m.url, roomToken)} alt={m.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                        <img src={resolveMediaUrl(m.url, roomToken)} alt={m.title} loading="lazy" decoding="async" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                       </div>
                       <div style={{ padding: '9px 10px' }}>
                         <div style={{ fontSize: 13, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.title}</div>

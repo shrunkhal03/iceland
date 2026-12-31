@@ -754,5 +754,175 @@
       ]
     },
     "countdownTarget": 1798741800000
+  },
+  "LOVEK37V": {
+    "id": "LOVEK37V",
+    "createdAt": 1798735470417,
+    "boyfriendName": "Alex",
+    "girlfriendName": "Sarah",
+    "couplePhotoUrl": "",
+    "seats": [
+      {
+        "token": "02d28755-c4b8-40cb-a8ff-308188f7c5f5",
+        "role": "boyfriend",
+        "claimed": true,
+        "profile": {
+          "name": "Alex",
+          "hairStyle": "quiff",
+          "hairColor": "#24191e",
+          "outfitStyle": "jacket",
+          "outfitColor": "#2e256b",
+          "accentColor": "#ffd166",
+          "skinTone": "#f8d0b8",
+          "accessory": "none",
+          "eyeColor": "#4f46e5",
+          "bodyType": "masculine"
+        },
+        "pos": {
+          "x": 5.92,
+          "y": 0.88,
+          "z": 16.67,
+          "ry": 1.571,
+          "vx": 0,
+          "vz": 0,
+          "anim": "idle"
+        }
+      },
+      {
+        "token": "2f98072b-a753-4b94-a168-7e55312f45cd",
+        "role": "girlfriend",
+        "claimed": false,
+        "profile": {
+          "name": "Sarah",
+          "hairStyle": "long",
+          "hairColor": "#4b2c26",
+          "outfitStyle": "dress",
+          "outfitColor": "#ff6fa5",
+          "accentColor": "#ffd166",
+          "skinTone": "#ffe5d9",
+          "accessory": "flowercrown",
+          "eyeColor": "#7c3aed",
+          "bodyType": "feminine"
+        },
+        "pos": {
+          "x": 5.92,
+          "y": 0.88,
+          "z": 15.83,
+          "ry": 1.57,
+          "anim": "idle"
+        }
+      }
+    ],
+    "companionMode": "follow",
+    "preferences": {
+      "allowHug": true,
+      "allowKiss": true,
+      "allowDance": true,
+      "allowSleep": true,
+      "allowHoldHands": true,
+      "allowCuddle": true,
+      "allowSit": true,
+      "aiAutoGreet": true,
+      "aiAutoAffection": true
+    },
+    "memories": [
+      {
+        "id": "mem-475c09460c",
+        "url": "/api/rooms/LOVEK37V/media/LOVEK37V-mem-770d0cc0ea2a.png",
+        "title": "Shrunkhal pic",
+        "caption": "",
+        "date": "2026-12-31",
+        "category": "dates",
+        "uploadedBySeat": 0,
+        "uploadedByName": "Alex",
+        "uploadedAt": 1798735491901,
+        "reactions": {
+          "heart": [],
+          "love": [],
+          "cute": []
+        }
+      }
+    ],
+    "loveNotes": [],
+    "lastLocation": "memories",
+    "chat": [
+      {
+        "id": "664e38c5-9e81-4efb-8605-f6d015aae047",
+        "seat": "system",
+        "name": "Midnight Island",
+        "text": "Alex created Midnight Island for Alex ❤️ Sarah",
+        "timestamp": 1798735470423,
+        "kind": "system",
+        "reactions": {}
+      },
+      {
+        "id": "6fcd2eb8-a070-4abc-a088-9c6ca6640f47",
+        "seat": "system",
+        "name": "Midnight Island",
+        "text": "📸 Alex added \"Shrunkhal pic\" to Our Memories Garden!",
+        "timestamp": 1798735491902,
+        "kind": "system",
+        "reactions": {}
+      },
+      {
+        "id": "af439f79-f5a2-4460-8cdd-2c59e360cb5c",
+        "seat": "system",
+        "name": "Midnight Island",
+        "text": "Alex went offline — their AI companion will stay right beside you ❤️",
+        "timestamp": 1798735503597,
+        "kind": "system",
+        "reactions": {}
+      }
+    ],
+    "music": {
+      "trackId": "moonlit-celesta",
+      "title": "Moonlit Celesta",
+      "kind": "synth",
+      "playing": true,
+      "positionSec": 0,
+      "updatedAt": 1798735470418,
+      "playlist": [
+        {
+          "id": "moonlit-celesta",
+          "title": "Moonlit Celesta",
+          "artist": "Midnight Island",
+          "kind": "synth",
+          "durationSec": 0
+        },
+        {
+          "id": "starlight-waltz",
+          "title": "Starlight Waltz",
+          "artist": "Midnight Island",
+          "kind": "synth",
+          "durationSec": 0
+        },
+        {
+          "id": "midnight-dance",
+          "title": "Midnight Dance",
+          "artist": "Midnight Island",
+          "kind": "synth",
+          "durationSec": 0
+        }
+      ]
+    },
+    "cinema": {
+      "environment": "outdoor",
+      "videoId": "starlight-reel",
+      "title": "Starlight Memories Reel",
+      "kind": "reel",
+      "playing": true,
+      "positionSec": 0,
+      "updatedAt": 1798735470418,
+      "lightsDimmed": false,
+      "rainAmbience": false,
+      "videos": [
+        {
+          "id": "starlight-reel",
+          "title": "Starlight Memories Reel",
+          "kind": "reel"
+        }
+      ]
+    },
+    "countdownTarget": 1798741800000
   }
 }
