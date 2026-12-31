@@ -1,0 +1,287 @@
+{
+  "LOVELKU7": {
+    "id": "LOVELKU7",
+    "createdAt": 1798696940233,
+    "boyfriendName": "Shanku",
+    "girlfriendName": "Divu",
+    "seats": [
+      {
+        "token": "3b0d9128-302b-4464-992d-1f97da8f487a",
+        "role": "boyfriend",
+        "claimed": true,
+        "profile": {
+          "name": "Shanku",
+          "hairStyle": "quiff",
+          "hairColor": "#24191e",
+          "outfitStyle": "jacket",
+          "outfitColor": "#2e256b",
+          "accentColor": "#ffd166",
+          "skinTone": "#f8d0b8",
+          "accessory": "none",
+          "eyeColor": "#4f46e5",
+          "bodyType": "masculine"
+        },
+        "pos": {
+          "x": 1.4,
+          "y": 0.88,
+          "z": 6.5,
+          "ry": 3.142,
+          "vx": 0,
+          "vz": 0,
+          "anim": "idle"
+        }
+      },
+      {
+        "token": "9de08b19-3fb2-421c-bea5-209ba5b93180",
+        "role": "girlfriend",
+        "claimed": false,
+        "profile": {
+          "name": "Divu",
+          "hairStyle": "long",
+          "hairColor": "#4b2c26",
+          "outfitStyle": "dress",
+          "outfitColor": "#ff6fa5",
+          "accentColor": "#ffd166",
+          "skinTone": "#ffe5d9",
+          "accessory": "flowercrown",
+          "eyeColor": "#7c3aed",
+          "bodyType": "feminine"
+        },
+        "pos": {
+          "x": 1.4,
+          "y": 0.9,
+          "z": 6.5,
+          "ry": 3.141592653589793,
+          "anim": "idle"
+        }
+      }
+    ],
+    "chat": [
+      {
+        "id": "5393ab2d-9b07-45d6-bcc4-afc7fc182591",
+        "seat": "system",
+        "name": "Midnight Island",
+        "text": "Shanku created Midnight Island for Shanku ❤️ Divu",
+        "timestamp": 1798696940250,
+        "kind": "system",
+        "reactions": {}
+      },
+      {
+        "id": "d2ce542c-527c-4164-a847-976ee7c4d520",
+        "seat": "system",
+        "name": "Midnight Island",
+        "text": "Shanku stepped away (waiting to reconnect...)",
+        "timestamp": 1798696984496,
+        "kind": "system",
+        "reactions": {}
+      },
+      {
+        "id": "ed86276e-6c67-4f4d-ac3d-97e61b6e1f28",
+        "seat": "system",
+        "name": "Midnight Island",
+        "text": "Shanku stepped away (waiting to reconnect...)",
+        "timestamp": 1798697024886,
+        "kind": "system",
+        "reactions": {}
+      }
+    ],
+    "music": {
+      "trackId": "moonlit-celesta",
+      "title": "Moonlit Celesta",
+      "kind": "synth",
+      "playing": true,
+      "positionSec": 0,
+      "updatedAt": 1798696940236,
+      "playlist": [
+        {
+          "id": "moonlit-celesta",
+          "title": "Moonlit Celesta",
+          "artist": "Midnight Island",
+          "kind": "synth",
+          "durationSec": 0
+        },
+        {
+          "id": "starlight-waltz",
+          "title": "Starlight Waltz",
+          "artist": "Midnight Island",
+          "kind": "synth",
+          "durationSec": 0
+        },
+        {
+          "id": "midnight-dance",
+          "title": "Midnight Dance",
+          "artist": "Midnight Island",
+          "kind": "synth",
+          "durationSec": 0
+        }
+      ]
+    },
+    "countdownTarget": 1798741800000
+  },
+  "LOVE4U8C": {
+    "id": "LOVE4U8C",
+    "createdAt": 1798697153898,
+    "boyfriendName": "Divu",
+    "girlfriendName": "Shanku",
+    "seats": [
+      {
+        "token": "c8f89a9d-aca7-46f7-8f15-1ccc076f63d2",
+        "role": "boyfriend",
+        "claimed": true,
+        "profile": {
+          "name": "Divu",
+          "hairStyle": "quiff",
+          "hairColor": "#24191e",
+          "outfitStyle": "jacket",
+          "outfitColor": "#2e256b",
+          "accentColor": "#ffd166",
+          "skinTone": "#f8d0b8",
+          "accessory": "none",
+          "eyeColor": "#4f46e5",
+          "bodyType": "masculine"
+        },
+        "pos": {
+          "x": 12.851,
+          "y": 0.9,
+          "z": 5.192,
+          "ry": 2.693,
+          "vx": 0,
+          "vz": 0,
+          "anim": "idle"
+        }
+      },
+      {
+        "token": "3e618bee-449e-43b5-a36b-15d6f15b8431",
+        "role": "girlfriend",
+        "claimed": true,
+        "profile": {
+          "name": "Shanku",
+          "hairStyle": "long",
+          "hairColor": "#4b2c26",
+          "outfitStyle": "dress",
+          "outfitColor": "#ff6fa5",
+          "accentColor": "#ffd166",
+          "skinTone": "#ffe5d9",
+          "accessory": "flowercrown",
+          "eyeColor": "#7c3aed",
+          "bodyType": "feminine"
+        },
+        "pos": {
+          "x": 11.5,
+          "y": 0.9,
+          "z": 8,
+          "ry": 1.571,
+          "vx": 0,
+          "vz": 0,
+          "anim": "idle"
+        }
+      }
+    ],
+    "chat": [
+      {
+        "id": "b8ed824c-c342-4538-83fb-f7aacb418ea9",
+        "seat": "system",
+        "name": "Midnight Island",
+        "text": "Divu created Midnight Island for Divu ❤️ Shanku",
+        "timestamp": 1798697153901,
+        "kind": "system",
+        "reactions": {}
+      },
+      {
+        "id": "2f305825-4700-47b3-bfa4-b5a5a12172ab",
+        "seat": "system",
+        "name": "Midnight Island",
+        "text": "Divu stepped away (waiting to reconnect...)",
+        "timestamp": 1798697207825,
+        "kind": "system",
+        "reactions": {}
+      },
+      {
+        "id": "08ab33cc-f709-4cfc-8711-969492155835",
+        "seat": "system",
+        "name": "Midnight Island",
+        "text": "Shanku joined our island! Let’s celebrate 2027 together ✨",
+        "timestamp": 1798697214293,
+        "kind": "system",
+        "reactions": {}
+      },
+      {
+        "id": "1809d274-6aa8-4275-bec1-54eae1c5b10b",
+        "seat": "system",
+        "name": "Midnight Island",
+        "text": "Divu created Midnight Island for Divu ❤️ Shanku",
+        "timestamp": 1798697282374,
+        "kind": "system",
+        "reactions": {}
+      },
+      {
+        "id": "8bc69a1c-1cc1-4d70-962c-e26cb9a31647",
+        "seat": "system",
+        "name": "Midnight Island",
+        "text": "🎆 Shanku triggered the Midnight Celebration! Happy New Year 2027 ❤️",
+        "timestamp": 1798697298106,
+        "kind": "system",
+        "reactions": {}
+      },
+      {
+        "id": "a4eaca0d-178a-4892-83c8-7203f1f684db",
+        "seat": "system",
+        "name": "Midnight Island",
+        "text": "🚶 Shanku is now following Divu",
+        "timestamp": 1798697300855,
+        "kind": "system",
+        "reactions": {}
+      },
+      {
+        "id": "a9798b94-9757-4432-b023-93a96fc97f9a",
+        "seat": "system",
+        "name": "Midnight Island",
+        "text": "Shanku stepped away (waiting to reconnect...)",
+        "timestamp": 1798697491566,
+        "kind": "system",
+        "reactions": {}
+      },
+      {
+        "id": "d9cd0ef5-21ad-4cee-b35e-e4362cb0be9d",
+        "seat": "system",
+        "name": "Midnight Island",
+        "text": "Divu stepped away (waiting to reconnect...)",
+        "timestamp": 1798697492268,
+        "kind": "system",
+        "reactions": {}
+      }
+    ],
+    "music": {
+      "trackId": "moonlit-celesta",
+      "title": "Moonlit Celesta",
+      "kind": "synth",
+      "playing": true,
+      "positionSec": 0,
+      "updatedAt": 1798697153899,
+      "playlist": [
+        {
+          "id": "moonlit-celesta",
+          "title": "Moonlit Celesta",
+          "artist": "Midnight Island",
+          "kind": "synth",
+          "durationSec": 0
+        },
+        {
+          "id": "starlight-waltz",
+          "title": "Starlight Waltz",
+          "artist": "Midnight Island",
+          "kind": "synth",
+          "durationSec": 0
+        },
+        {
+          "id": "midnight-dance",
+          "title": "Midnight Dance",
+          "artist": "Midnight Island",
+          "kind": "synth",
+          "durationSec": 0
+        }
+      ]
+    },
+    "countdownTarget": 1798741800000
+  }
+}

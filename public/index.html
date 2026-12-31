@@ -1,0 +1,26 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Midnight Island – Just Us Two</title>
+<style>
+body{margin:0;overflow:hidden;background:#0b1030;color:#f6eaff;font:16px system-ui,sans-serif}
+canvas{display:block;touch-action:none}
+.box{position:fixed;background:#1d1650dd;border:1px solid #a98bff66;border-radius:16px;padding:12px}
+#join{inset:0;margin:auto;width:min(320px,86vw);height:max-content;text-align:center}
+input,select,button{font:inherit;border-radius:10px;border:1px solid #a98bff;padding:8px;margin:4px;background:#fff;color:#1d1650}
+button{background:#ff7aa8;border:0;cursor:pointer}
+#top{top:8px;left:8px;right:8px;text-align:center}
+#bar{bottom:8px;left:8px;right:8px;text-align:center}
+#log{max-height:80px;overflow:auto;text-align:left;font-size:14px}
+[hidden]{display:none!important}
+</style>
+<div id="join" class="box"><h2>Midnight Island 🌙</h2>
+<input id="name" placeholder="Your name" maxlength="16">
+<select id="hair"><option value="short">Short hair</option><option value="long">Long hair</option></select>
+<label>Outfit <input id="color" type="color" value="#ff7aa8"></label><br>
+<button id="go">Create our island ❤️</button><button id="solo">Preview solo</button><p id="err"></p></div>
+<div id="top" class="box" hidden><span id="status"></span> <button id="copy">Copy invite link</button>
+<div id="req" hidden><span id="reqText"></span> <button id="yes">Yes ❤️</button><button id="no">Not now</button></div></div>
+<div id="bar" class="box" hidden><div id="log"></div>
+<button data-a="hug">Hug 🤗</button><button data-a="kiss">Kiss 💋</button><button data-a="dance">Dance 💃</button><br>
+<input id="msg" placeholder="Say something sweet" maxlength="200"><button id="send">Send</button></div>
+<script src="/socket.io/socket.io.js"></script>
+<script type="module" src="game.js"></script>
